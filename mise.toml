@@ -7,8 +7,8 @@ task.quiet = true
 PYTHONUNBUFFERED = "1"
 # kitflow:end env.PYTHONUNBUFFERED
 _.file = ".env"
-PROJECT_ROOT = "{{ [config_root, env.PROJECT_ROOT | default(value=vars.project_root)] | join_path | absolute }}"
-PYTHON_SOURCE = "{{ [env.PROJECT_ROOT, env.PYTHON_SOURCE | default(value=vars.python_source)] | join_path | absolute }}"
+PROJECT_ROOT = '{{ [config_root, env.PROJECT_ROOT | default(value=vars.project_root)] | join_path | absolute }}'
+PYTHON_SOURCE = '{{ [env.PROJECT_ROOT, env.PYTHON_SOURCE | default(value=vars.python_source)] | join_path | absolute }}'
 SWIFT_BACKEND = "{{ env.SWIFT_BACKEND | default(value=vars.swift_backend) }}"
 PROJECT_SWIFT_DIRECTORY = "{{ env.PROJECT_SWIFT_DIRECTORY | default(value=config_root ~ '/' ~ vars.swift_directory) }}"
 XCODE_PROJECT = "{{ env.XCODE_PROJECT | default(value=vars.xcode_project) }}"
@@ -19,16 +19,16 @@ PYTHON_ENTRYPOINT = "{{ env.PYTHON_ENTRYPOINT | default(value=vars.python_entryp
 PYTHON_BUILD_DIRECTORY = "{{ env.PYTHON_BUILD_DIRECTORY | default(value=vars.python_build_directory) }}"
 
 [vars]
-project_root = "."  # Relative to mise.toml; absolute paths are also allowed.
-python_source = "."  # Relative to project_root; use "." for the project folder.
+project_root = "." # Relative to mise.toml; absolute paths are also allowed.
+python_source = "." # Relative to project_root; use "." for the project folder.
 swift_directory = "."
-swift_backend = ""
-xcode_project = "xcode"
+swift_backend = "swiftpm"
+xcode_project = ""
 xcode_scheme = ""
 xcode_destination = "platform=macOS"
-python_tests = "tests"  # Relative to project_root; absolute paths are also allowed.
-python_entrypoint = "main.py"  # Entry file, relative to project_root.
-python_build_directory = "dist"  # Output folder, relative to project_root.
+python_tests = "tests" # Relative to project_root; absolute paths are also allowed.
+python_entrypoint = "main.py" # Entry file, relative to project_root.
+python_build_directory = "dist" # Output folder, relative to project_root.
 
 # kitflow:begin task.help
 [tasks."help"]
