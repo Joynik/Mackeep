@@ -59,27 +59,9 @@ edit the manifest by hand. Before releasing the new CLI, publish the index with 
 | `mackeep-cli-<version>-linux-x86_64.tar.gz` | Linux x86-64 |
 | `mackeep-cli-<version>-linux-arm64.tar.gz` | Linux ARM64 |
 | `Mackeep-<version>-macos-arm64.dmg` | Desktop, macOS 15+ on Apple Silicon |
-| `SHA256SUMS` | SHA-256 hashes of all four downloadable packages |
 
 CLI archives contain a directory with the executable and runtime files; keep them together. Python
-is not required on the target machine. macOS artifacts are signed ad-hoc, not notarized. Download
-`SHA256SUMS` alongside the packages you want to verify. On macOS, `shasum -a 256 <package>` prints a
-hash to compare with the matching line. With all four packages present, use
-`shasum -a 256 -c SHA256SUMS` (Linux: `sha256sum --check SHA256SUMS`). Checksums detect changed
-downloads; they are not a signature or notarization.
-
-The Homebrew formula in the separate [homebrew tap](https://github.com/Joynik/homebrew-tap) is
-updated by its own release-monitoring automation. After publication, the `notify-tap` job dispatches
-`update-mackeep-cli.yml` and `update-mackeep-desktop.yml` on the tap's `main` branch. Scheduled
-checks remain a fallback. Dispatch starts the updates; their completion must be checked in the tap's
-Actions runs.
-
-Configure the `HOMEBREW_TAP_TOKEN` Actions secret in this repository with a fine-grained token
-limited to `Joynik/homebrew-tap` and **Actions: read and write**. The default `GITHUB_TOKEN` cannot
-dispatch workflows in another repository. Deploy the tap workflows before enabling notifications
-here. A dispatch failure fails the notification job without removing the published release. Retry
-that failed job after resolving the token or workflow error. Verify the published tap versions after
-the update workflows complete.
+is not required on the target machine. macOS artifacts are signed ad-hoc, not notarized.
 
 ## Build without publishing
 
