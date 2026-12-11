@@ -7,8 +7,8 @@ task.quiet = true
 PYTHONUNBUFFERED = "1"
 # kitflow:end env.PYTHONUNBUFFERED
 _.file = ".env"
-PROJECT_ROOT = '{{ [config_root, env.PROJECT_ROOT | default(value=vars.project_root)] | join_path | absolute }}'
-PYTHON_SOURCE = '{{ [env.PROJECT_ROOT, env.PYTHON_SOURCE | default(value=vars.python_source)] | join_path | absolute }}'
+PROJECT_ROOT = "{{ [config_root, env.PROJECT_ROOT | default(value=vars.project_root)] | join_path | absolute }}"
+PYTHON_SOURCE = "{{ [env.PROJECT_ROOT, env.PYTHON_SOURCE | default(value=vars.python_source)] | join_path | absolute }}"
 SWIFT_BACKEND = "{{ env.SWIFT_BACKEND | default(value=vars.swift_backend) }}"
 PROJECT_SWIFT_DIRECTORY = "{{ env.PROJECT_SWIFT_DIRECTORY | default(value=config_root ~ '/' ~ vars.swift_directory) }}"
 XCODE_PROJECT = "{{ env.XCODE_PROJECT | default(value=vars.xcode_project) }}"
@@ -301,3 +301,6 @@ fi
 (set -C; cat .env.example > .env)
 '''
 # kitflow:end task.env:local
+
+[task_config]
+shell = "sh -o errexit -c"
