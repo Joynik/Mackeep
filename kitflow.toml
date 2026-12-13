@@ -1,6 +1,6 @@
 schema = 1
 migrated_box_version = 1
-box_version = 16
+box_version = 17
 
 [selection]
 components = ["python", "swift", "ruff", "ty", "vulture", "deptry", "nuitka", "swiftlint", "rumdl", "pytest", "swift-tests", "env-example", "agents"]
@@ -49,7 +49,7 @@ once = false
 path = "ty.toml"
 kind = "file"
 key = ""
-sha256 = "088c51794d0b18f15f75a5a0a7893245b750820386ff46fa75c653e0f6759b7f"
+sha256 = "359de132aced326c4939863121613fd316dd79ef94234b887ba1ba8beb35eddc"
 once = false
 
 [state.artifacts.swiftlint]
@@ -77,7 +77,7 @@ once = false
 path = "TOOLS.md"
 kind = "file"
 key = ""
-sha256 = "f8d4405667e0dda149ff3c4b36d764a0d963eef33d008b2cd62156407e164a04"
+sha256 = "d421eca3dc75c45363a5076c2e131c9679046d8ea164931854449beda66c96e3"
 once = false
 
 [state.artifacts."defaults.base"]
