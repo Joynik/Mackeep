@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from . import utils
 from .config import ConfigError
-from .paths import STATE_DIRECTORY, inside
+from .paths import STATE_DIRECTORY, folded_path, inside, same_entry
 
 PERMISSION_BITS = 0o777
 
@@ -24,6 +24,7 @@ class BackupState:
         self.path = os.path.join(root, STATE_DIRECTORY, "owners.json")
         self.owners: dict[str, list[str]] = {}
         self.modes: dict[str, int] = {}
+        self._saved: tuple[dict[str, list[str]], dict[str, int]] | None = None
         if os.path.lexists(self.path):
             if os.path.islink(self.path) or os.path.islink(os.path.dirname(self.path)):
                 raise ConfigError("The backup ownership index cannot be a symlink")
@@ -46,7 +47,8 @@ class BackupState:
                 not isinstance(path, str)
                 or not path
                 or os.path.isabs(path)
-                or ".." in Path(path).parts
+                or path == ".."
+                or path.startswith(f"..{os.sep}")
                 or path == "."
                 or os.path.normpath(path) != path
                 or path.split(os.sep)[0] == STATE_DIRECTORY
@@ -64,7 +66,8 @@ class BackupState:
                         not isinstance(path, str)
                         or not path
                         or os.path.isabs(path)
-                        or ".." in Path(path).parts
+                        or path == ".."
+                        or path.startswith(f"..{os.sep}")
                         or path == "."
                         or os.path.normpath(path) != path
                     ):
@@ -72,6 +75,7 @@ class BackupState:
                     if path.split(os.sep)[0] == STATE_DIRECTORY:
                         raise ConfigError("The ownership index cannot own itself")
                 self.owners[app] = paths
+            self._saved = self.owners.copy(), self.modes.copy()
 
     def relative(self, path: str) -> str:
         """Return a safe path relative to the backup root."""
@@ -91,12 +95,27 @@ class BackupState:
 
     def preserve_shared(self, app: str, destination: str, staged: str) -> None:
         """Keep other applications' leaves during replacement of a shared tree."""
+        depth = len(Path(destination).parts)
+        destination_key = folded_path(destination)
+        staged_root = os.path.realpath(staged)
         for path in self.others(app):
             previous = os.path.join(self.root, path)
-            if not inside(previous, destination) or not os.path.lexists(previous):
+            if inside(previous, destination):
+                suffix = os.path.relpath(previous, destination)
+            elif inside(folded_path(previous), destination_key):
+                parts = Path(previous).parts
+                if len(parts) < depth or not same_entry(os.path.join(*parts[:depth]), destination):
+                    continue
+                suffix = os.path.join(*parts[depth:]) if len(parts) > depth else "."
+            else:
                 continue
-            suffix = os.path.relpath(previous, destination)
+            if not os.path.lexists(previous):
+                continue
             target = staged if suffix == "." else os.path.join(staged, suffix)
+            if suffix != ".":
+                expected_parent = os.path.join(staged_root, os.path.dirname(suffix)).rstrip(os.sep)
+                if os.path.realpath(os.path.dirname(target)) != expected_parent:
+                    raise ConfigError(f"Cannot preserve shared backup entry through a link: {path}")
             if not os.path.lexists(target):
                 utils.copy(previous, target, preserve_link=True)
 
@@ -126,8 +145,13 @@ class BackupState:
         leaves = {path for entries in owners.values() for path in entries}
         retained = set(leaves)
         for leaf in leaves:
-            retained.update(str(parent) for parent in Path(leaf).parents)
+            parent = os.path.dirname(leaf)
+            while parent and parent not in retained:
+                retained.add(parent)
+                parent = os.path.dirname(parent)
         modes = {path: mode for path, mode in self.modes.items() if path in retained}
+        if self._saved == (owners, modes):
+            return
         payload = json.dumps({"version": 1, "owners": owners, "modes": modes}, indent=2) + "\n"
 
         def write(destination: str) -> None:

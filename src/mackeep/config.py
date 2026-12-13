@@ -244,7 +244,7 @@ class Config:
             raise TypeError("Configuration filename must be a string")
 
         # Keep track of the config file that is used
-        self._config_path: str = self._best_config_path(filename)
+        self._config_path: str = self.resolve_path(filename)
         if not self.read_only and not filename and not Path(self._config_path).is_file():
             # The config file is created when it does not exist
             self._create_config_file()
@@ -300,7 +300,8 @@ class Config:
 
         return file.parser
 
-    def _best_config_path(self, filename: str | None = None) -> str:
+    @staticmethod
+    def resolve_path(filename: str | None = None) -> str:
         """
         If no filename is provided, we try to find one in according to the following
         order, note that we will always check the original default of `~/.mackeep.cfg`

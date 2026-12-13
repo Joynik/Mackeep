@@ -6,7 +6,7 @@ from pathlib import Path
 from .application import Reporter
 from .backupstate import BackupState
 from .config import ConfigError
-from .paths import STATE_DIRECTORY, inside
+from .paths import STATE_DIRECTORY, folded_path, inside, same_entry
 from .projects import PREFIX
 from .transaction import Transaction
 
@@ -50,7 +50,17 @@ def _obsolete_paths(root: str, retained: set[str], *, preserve_projects: bool) -
                     scan(entry.path)
 
     scan(root)
-    obsolete = entries - keep
+    aliases: dict[str, list[str]] = {}
+    for path in keep:
+        aliases.setdefault(folded_path(path), []).append(path)
+    obsolete = {
+        path
+        for path in entries - keep
+        if not any(
+            same_entry(os.path.join(root, path), os.path.join(root, candidate))
+            for candidate in aliases.get(folded_path(path), ())
+        )
+    }
     return sorted(path for path in obsolete if str(Path(path).parent) not in obsolete)
 
 

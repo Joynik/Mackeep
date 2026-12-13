@@ -17,7 +17,7 @@ from .backupstate import BackupState
 from .config import ConfigError
 from .excludes import Matcher, Pattern
 from .mackeep import Mackeep
-from .paths import entry_paths, inside, validate_pair
+from .paths import entry_paths, folded_path, inside, same_entry, validate_pair
 from .transaction import Transaction
 
 # The type of the callback used to report the operations of an application.
@@ -569,8 +569,10 @@ class ApplicationProfile:
             return
 
         size: int = self._plan(src, dst, relative)
-        self._report("copy", src=src, dst=dst, size_bytes=size)
-        if os.path.lexists(dst):
+        destination_exists = os.path.lexists(dst)
+        details = {"would_overwrite": True} if self._restoring and destination_exists else {}
+        self._report("copy", src=src, dst=dst, size_bytes=size, **details)
+        if destination_exists:
             self._report("conflict", src=src, dst=dst, size_bytes=size)
 
     def _contains_excluded(self, src: str, relative: str) -> bool:
@@ -787,8 +789,18 @@ class ApplicationProfile:
             if self.verbose:
                 print(f"Skipping {local}, already linked to {backup}")
             if state:
-                state.keep_previous(self.app_name, backup, owned)
+                owned.update(
+                    state.relative(os.path.join(backup, leaf)) for leaf in self._inventory(backup)
+                )
             return
+        if (
+            self._restoring
+            and not os.path.isdir(source)
+            and not os.path.islink(destination)
+            and os.path.isdir(destination)
+            and self._contains_excluded(destination, filename)
+        ):
+            raise ConfigError(f"Cannot replace {destination} with a file: local exclusions exist")
         print(f"{'Recovering' if self._restoring else 'Backing up'} {filename} ...")
         if self.dry_run:
             self._plan_copy(source, destination, filename)
@@ -847,14 +859,31 @@ class ApplicationProfile:
         changed_roots: list[str],
     ) -> None:
         """Stage only obsolete leaves that have no remaining owner."""
-        obsolete_paths = (
-            set(state.owners.get(self.app_name, [])) - owned - state.others(self.app_name)
-        )
+        others = state.others(self.app_name)
+        obsolete_paths = set(state.owners.get(self.app_name, [])) - owned - others
+        protected_aliases: dict[str, list[str]] = {}
+        if obsolete_paths:
+            for path in owned | others:
+                protected_aliases.setdefault(folded_path(path), []).append(path)
+        roots_by_key: dict[str, list[str]] = {}
+        for root in changed_roots:
+            roots_by_key.setdefault(folded_path(root), []).append(root)
         for path in sorted(obsolete_paths):
             obsolete = os.path.join(state.root, path)
-            if any(inside(obsolete, root) for root in changed_roots):
+            if not os.path.lexists(obsolete) or any(
+                same_entry(obsolete, os.path.join(state.root, alias))
+                for alias in protected_aliases.get(folded_path(path), ())
+            ):
                 continue
-            if not os.path.lexists(obsolete):
+            candidate = obsolete
+            while inside(candidate, state.root) and candidate != state.root:
+                if any(
+                    same_entry(candidate, replacement)
+                    for replacement in roots_by_key.get(folded_path(candidate), ())
+                ):
+                    break
+                candidate = os.path.dirname(candidate)
+            if candidate != state.root:
                 continue
             if not inside(
                 os.path.realpath(os.path.dirname(obsolete)),

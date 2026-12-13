@@ -230,6 +230,9 @@ def test_project_commit_failure_rolls_back(home, project, monkeypatch):
     profile = ProjectProfile(Mackeep(), project, False, False)
     profile.copy_files_to_mackeep_folder()
     (root / "src").write_text("new")
+    (root / "extra").write_text("new entry")
+    project["files"].append("extra")
+    profile = ProjectProfile(Mackeep(), project, False, False)
     replace = os.replace
 
     def fail_state(source, destination):
@@ -240,7 +243,9 @@ def test_project_commit_failure_rolls_back(home, project, monkeypatch):
     monkeypatch.setattr(os, "replace", fail_state)
     profile.copy_files_to_mackeep_folder()
     assert profile.failed
-    assert (home / "storage/Mackeep/Project" / project["name"] / "src").read_text() == "old"
+    backup = home / "storage/Mackeep/Project" / project["name"]
+    assert (backup / "src").read_text() == "old"
+    assert not (backup / "extra").exists()
 
 
 def test_corrupt_store_does_not_overwrite_definitions(home, project):
@@ -332,3 +337,63 @@ def test_project_rename_uses_new_folder(home, project):
     project["name"] = "Renamed"
     ProjectProfile(Mackeep(), project, False, False).copy_files_to_mackeep_folder()
     assert (home / "storage/Mackeep/Project/Renamed/src").read_text() == "data"
+
+
+@pytest.mark.parametrize("action", ["backup", "restore"])
+@pytest.mark.parametrize("global_run", [True, False])
+def test_reused_project_name(home, project, tmp_path, monkeypatch, capsys, action, global_run):
+    """A new UUID must never reuse a retained snapshot in either direction."""
+    config = home / ".mackeep.cfg"
+    config.write_text(
+        config.read_text() + "\n[applications_to_sync]\n\n[projects]\nenabled = true\n"
+    )
+    store = ProjectStore(str(config))
+    store.update(project)
+    (Path(project["root"]) / "src").write_text("original")
+    ProjectProfile(Mackeep(), project, False, False).copy_files_to_mackeep_folder()
+    capsys.readouterr()
+    store.update(None, project["id"])
+    root = tmp_path / "new"
+    root.mkdir()
+    (root / "src").write_text("new")
+    replacement = {**project, "id": str(uuid.uuid4()), "root": str(root)}
+    store.update(replacement)
+    args = [action] if global_run else ["projects", action, replacement["id"]]
+    for flag in ("--dry-run", "--force"):
+        code, events = cli(monkeypatch, capsys, flag, *args)
+        assert code != 0
+        assert "another project" in str(events)
+    assert (root / "src").read_text() == "new"
+    assert (home / "storage/Mackeep/Project/Example/src").read_text() == "original"
+
+
+def test_equivalent_project_names(home, project):
+    """Reject Unicode aliases both on save and when reading an edited file."""
+    import json
+
+    store = ProjectStore(str(home / ".mackeep.cfg"))
+    first = {**project, "name": "Café"}
+    second = {**project, "name": "CAFE\u0301", "id": str(uuid.uuid4())}
+    store.update(first)
+    with pytest.raises(ConfigError, match="unique"):
+        store.update(second)
+    assert store.load() == [first]
+    store.path.write_text(json.dumps([first, second]))
+    with pytest.raises(ConfigError, match="unique"):
+        store.load()
+
+
+def test_unindexed_project_snapshot(home, project):
+    """Do not adopt an existing snapshot when its ownership cannot be checked."""
+    folder = home / "storage/Mackeep/Project/Example"
+    folder.mkdir(parents=True)
+    (folder / "src").write_text("retained")
+    local = Path(project["root"]) / "src"
+    local.write_text("local")
+    profile = ProjectProfile(Mackeep(), project, False, False)
+    with pytest.raises(ConfigError, match="ownership"):
+        profile.copy_files_from_mackeep_folder()
+    with pytest.raises(ConfigError, match="ownership"):
+        profile.copy_files_to_mackeep_folder()
+    assert (folder / "src").read_text() == "retained"
+    assert local.read_text() == "local"

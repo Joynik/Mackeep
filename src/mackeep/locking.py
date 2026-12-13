@@ -4,6 +4,7 @@ import fcntl
 import hashlib
 import os
 import stat
+import sys
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -12,6 +13,7 @@ if TYPE_CHECKING:
     from collections.abc import Generator
 
 from .config import ConfigError
+from .paths import folded_path
 
 
 @contextmanager
@@ -19,7 +21,11 @@ def storage_lock(root: str) -> Generator[None]:
     """Reject concurrent operations by this user on the same resolved storage."""
     directory = Path.home() / ".local/state/mackeep/locks"
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    identity = hashlib.sha256(os.fsencode(os.path.realpath(root))).hexdigest()
+    canonical = os.path.realpath(root)
+    # Use one key before and after creation, including case aliases on macOS.
+    if sys.platform == "darwin":
+        canonical = folded_path(canonical)
+    identity = hashlib.sha256(os.fsencode(canonical)).hexdigest()
     descriptor = os.open(
         directory / identity,
         os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW,

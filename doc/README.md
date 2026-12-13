@@ -147,8 +147,9 @@ Patterns normally appear as bare lines. If an INI entry has a value, that value 
 `cache_rule = my-editor/cache/`. Text after `=` is not a comment describing the pattern.
 
 Backup omits excluded files and cleans their previous tracked backup entries after successful
-replacement. Restore preserves excluded local files. Link mode skips entries containing excluded
-files because a link cannot filter the contents of its target.
+replacement. Restore preserves excluded local files. If a backup file would replace a directory that
+contains local exclusions, restore reports a conflict and leaves the directory in place. Link mode
+skips entries containing excluded files because a link cannot filter its target.
 
 Malformed definitions and duplicate or unsupported rules produce warnings in `stderr`. Other usable
 rules can still be loaded; invalid application paths block an operation selecting that application.
@@ -233,9 +234,9 @@ a malformed index refuses cleanup.
 ### Links, metadata, and limits
 
 Nested symlinks are copied as links, including dangling and cyclic links; their targets are not
-traversed. Explicit top-level symlinks copy their target when allowed by path policy. Backup skips a
-link already installed by legacy link mode. Restoring an absolute symlink does not rewrite its
-target for a new machine.
+traversed. Explicit top-level symlinks copy their target when allowed by path policy. Backup keeps
+the target of an existing legacy link in the ownership index without copying it again. Restoring an
+absolute symlink does not rewrite its target for a new machine.
 
 Backups retain timestamps and use private permissions: ordinary files use `0600`, owner-executable
 files use `0700`, and directories use `0700`. The ownership index also records original permission
@@ -315,11 +316,14 @@ not apply to projects. Nested symbolic links are copied as links, without traver
 Definitions are stored beside the selected main config, with `.projects.json` appended to its name
 (default: `~/.mackeep.cfg.projects.json`). Existing backups are stored in
 `<resolved_backup_dir>/Project/<name>/`, preserving the selected paths relative to the project root.
-Renaming a project keeps its UUID; the next backup uses the new name. Restore writes into the
-currently configured root. Deleting a definition keeps source files. Its snapshot remains until the
-next successful full backup with projects enabled. Each settings update keeps the previous JSON in
-`.projects.json.bak` and replaces the live file atomically. Back up the definitions file separately
-when moving configuration to another computer.
+Names must be unique regardless of case or equivalent Unicode spelling. Backup and restore stop if
+another project owns the folder or the ownership index cannot identify a nonempty snapshot. Choose a
+different name for a new project. To recover an existing project, restore its original definition
+and matching ownership index. Renaming a project keeps its UUID; the next backup uses the new name.
+Restore writes into the currently configured root. Deleting a definition keeps source files. Its
+snapshot remains until the next successful full backup with projects enabled. Each settings update
+keeps the previous JSON in `.projects.json.bak` and replaces the live file atomically. Back up the
+definitions file separately when moving configuration to another computer.
 
 ```text
 Project root/src/code.py → Backup/Project/<name>/src/code.py
@@ -499,13 +503,14 @@ Excluded directories remain a single action and are not walked.
 
 Detailed exclusion actions can include `reason` with `pattern`, `section`, and `file`. In file
 detail, an existing destination is a `conflict` with `would_overwrite: true` instead of `copy`.
-Entry detail may report a copy and a conflict for the same entry; its bytes contribute once to the
-summary. `summary.files` counts copy actions, not all files in the filesystem.
+Entry detail may report a copy and a conflict for the same entry. Its bytes contribute once to the
+summary. Restore marks the copy row with `would_overwrite: true` when the destination already
+exists. `summary.files` counts copy actions, not all files in the filesystem.
 
 `--max-actions` is a positive retained-action limit, default 5000. If exceeded, `summary` adds
-`truncated: true` and `limit`. Totals cover all visited actions; the limit does not stop traversal
-or bound all memory used by planning. Dry-run does not predict what a later interactive confirmation
-will accept.
+`truncated: true`, `limit`, and `action_digest`. The digest covers all actions, including omitted
+rows. Totals cover all visited actions. The limit does not stop traversal or bound all planning
+memory. Dry-run does not predict what a later interactive confirmation will accept.
 
 ### Execution events and errors
 

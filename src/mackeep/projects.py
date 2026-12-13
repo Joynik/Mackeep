@@ -9,12 +9,13 @@ from pathlib import Path
 from typing import Any
 
 from .application import ApplicationProfile
+from .backupstate import BackupState
 from .config import ConfigError
 from .excludes import Matcher
 from .jsonapi import SCHEMA_VERSION
 from .locking import storage_lock
 from .mackeep import Mackeep
-from .paths import inside, validate_pair
+from .paths import folded_path, inside, validate_pair
 
 PREFIX = "project:"
 
@@ -37,7 +38,7 @@ class ProjectStore:
                 raise ValueError("Stored projects require persistent identifiers")
             projects = [validate(value) for value in values]
             ids = [value["id"] for value in projects]
-            names = [value["name"].casefold() for value in projects]
+            names = [folded_path(value["name"]) for value in projects]
             if len(set(ids)) != len(ids) or len(set(names)) != len(names):
                 raise ValueError("Project identifiers and names must be unique")
         except (ValueError, TypeError, KeyError) as exc:
@@ -56,7 +57,7 @@ class ProjectStore:
                 project = validate(value)
                 if any(
                     old["id"] != project["id"]
-                    and old["name"].casefold() == project["name"].casefold()
+                    and folded_path(old["name"]) == folded_path(project["name"])
                     for old in projects
                 ):
                     raise ConfigError("Project names must be unique")
@@ -162,6 +163,23 @@ class ProjectProfile(ApplicationProfile):
         expected = os.path.join(os.path.realpath(storage), "Project", self.project["name"])
         if os.path.realpath(namespace) != expected:
             raise ConfigError(f"Project backup namespace contains a symbolic link: {namespace}")
+        if os.path.isdir(namespace):
+            key = folded_path(self.project["name"])
+            owners = {
+                owner
+                for owner, paths in BackupState(storage).owners.items()
+                if owner.startswith(PREFIX)
+                and any(
+                    path.startswith("Project/") and folded_path(path.split("/", 2)[1]) == key
+                    for path in paths
+                )
+            }
+            if owners - {self.app_name}:
+                raise ConfigError(
+                    f"Backup belongs to another project: {namespace}. Choose a different project name."
+                )
+            if not owners and os.listdir(namespace):
+                raise ConfigError(f"Cannot verify project backup ownership: {namespace}")
         for filename in self.files:
             local, backup = self.get_filepaths(filename)
             for path, boundary in ((local, root), (backup, storage)):

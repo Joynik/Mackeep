@@ -84,6 +84,7 @@ See https://github.com/Joynik/mackeep/tree/master/doc for more information.
 
 # Mackeep is a fork of Mackup, written by Laurent Raufaste.
 
+import hashlib
 import json
 import os
 import re
@@ -91,7 +92,7 @@ import signal
 import sys
 import traceback
 from contextlib import redirect_stdout
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, TextIO
 
@@ -102,7 +103,7 @@ from mackeep.application import ApplicationProfile, Reporter
 from mackeep.appsdb import ApplicationsDatabase
 from mackeep.backupstate import BackupState
 from mackeep.cleanup import cleanup_backup
-from mackeep.config import ConfigError
+from mackeep.config import Config, ConfigError
 from mackeep.constants import (
     MACKEEP_APP_NAME,
     VERSION,
@@ -169,6 +170,7 @@ class _Context:
     max_actions: int = 5000
     replace_backup: bool = True
     full_backup: bool = False
+    backup_settings: dict[Path, bytes | None] = field(default_factory=dict)
 
 
 def _print_app_header(app_name: str, verbose: bool) -> None:
@@ -177,17 +179,11 @@ def _print_app_header(app_name: str, verbose: bool) -> None:
         print(f"\n{header_str} {bold(app_name)} {header_str}")
 
 
-def _make_profile(ctx: _Context, app_name: str) -> ApplicationProfile:
+def _make_profile(
+    ctx: _Context, app_name: str, project: dict[str, Any] | None = None
+) -> ApplicationProfile:
     """Create the profile of an application, with its exclusion rules."""
     if app_name.startswith(PREFIX):
-        project = next(
-            (
-                project
-                for project in ProjectStore(ctx.mckp.config.config_path).load()
-                if PREFIX + project["id"] == app_name
-            ),
-            None,
-        )
         if project is None:
             raise ConfigError(f"Unknown project: {app_name}")
         profile = ProjectProfile(ctx.mckp, project, ctx.dry_run, ctx.verbose)
@@ -291,7 +287,13 @@ def _preflight(
         utils.error(
             "Storage is not configured. Choose a storage engine and path first.",
         )
-    profiles = [(name, _make_profile(ctx, name)) for name in sorted(app_names)]
+    projects = {}
+    if any(name.startswith(PREFIX) for name in app_names):
+        projects = {
+            PREFIX + project["id"]: project
+            for project in ProjectStore(ctx.mckp.config.config_path).load()
+        }
+    profiles = [(name, _make_profile(ctx, name, projects.get(name))) for name in sorted(app_names)]
     for name, profile in profiles:
         problem = None if name.startswith(PREFIX) else ctx.app_db.get_error(name)
         if problem and name in ctx.app_db.unsafe_paths:
@@ -377,13 +379,7 @@ def _perform_action(
 ) -> None:
     """Run an ApplicationProfile method over each app, in sorted order."""
     profiles = _preflight(ctx, app_names, action)
-    settings_before: dict[Path, bytes | None] = {}
     if action == "copy_files_to_mackeep_folder":
-        project_store = ProjectStore(ctx.mckp.config.config_path)
-        settings_before = {
-            path: path.read_bytes() if path.is_file() else None
-            for path in (Path(ctx.mckp.config.config_path), project_store.path)
-        }
         state = BackupState(ctx.mckp.mackeep_folder)
         if not state.owners:
             baseline = _ownership_baseline(ctx, app_names)
@@ -413,7 +409,7 @@ def _perform_action(
         planned_owners = (
             {name: profile.backup_paths for name, profile in profiles} if ctx.dry_run else None
         )
-        failed = _finish_backup(ctx, app_names, failed, settings_before, planned_owners)
+        failed = _finish_backup(ctx, app_names, failed, planned_owners)
     if failed:
         sys.exit("One or more applications could not be copied.")
 
@@ -422,7 +418,6 @@ def _finish_backup(
     ctx: _Context,
     app_names: set[str],
     failed: bool,
-    settings_before: dict[Path, bytes | None],
     planned_owners: dict[str, set[str]] | None,
 ) -> bool:
     """Check settings again before removing obsolete indexed snapshots."""
@@ -447,8 +442,8 @@ def _finish_backup(
             f"Missing settings file: {ctx.mckp.config.config_path}. Backup cleanup skipped."
         )
     problems.extend(ctx.mckp.config.errors)
-    for path, previous in settings_before.items():
-        if path.is_file() and path.read_bytes() != previous:
+    for path, previous in ctx.backup_settings.items():
+        if _settings_bytes(path) != previous:
             settings_changed = True
             problems.append(
                 f"Settings changed during backup: {path}. Backup cleanup skipped; retry the backup."
@@ -702,6 +697,7 @@ class _JsonReporter:
         self.total_files = 0
         self._last_copy: tuple[Any, Any, Any] | None = None
         self._stale_paths: set[str] = set()
+        self._action_digest = hashlib.sha256()
 
     def summary(self, app_names: set[str]) -> dict[str, Any]:
         """Return complete totals while retaining only a bounded action list."""
@@ -713,7 +709,11 @@ class _JsonReporter:
             "files": self.total_files,
         }
         if self.total_actions > self.max_actions:
-            result.update(truncated=True, limit=self.max_actions)
+            result.update(
+                truncated=True,
+                limit=self.max_actions,
+                action_digest=self._action_digest.hexdigest(),
+            )
         return result
 
     def __call__(self, action: str, payload: dict[str, Any]) -> None:
@@ -741,6 +741,9 @@ class _JsonReporter:
                 self._last_copy = key if action == "copy" else None
                 if len(self.actions) < self.max_actions:
                     self.actions.append(payload)
+                self._action_digest.update(
+                    (json.dumps(payload, sort_keys=True) + "\n").encode("ascii")
+                )
             return
 
         event: str = "file"
@@ -1199,6 +1202,14 @@ def _handle_exit(exc: SystemExit, json_mode: bool, stdout: TextIO) -> None:
     raise exc
 
 
+def _settings_bytes(path: Path) -> bytes | None:
+    """Read settings for backup reconciliation without creating files."""
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+
+
 def _run(args: dict[str, Any], json_mode: bool, stdout: TextIO) -> None:
     """
     Run the command line.
@@ -1239,7 +1250,16 @@ def _run(args: dict[str, Any], json_mode: bool, stdout: TextIO) -> None:
         return
 
     config_file: str | None = args.get("--config-file")
+    backup_settings: dict[Path, bytes | None] = {}
+    if args["backup"]:
+        config_path = Config.resolve_path(config_file)
+        backup_settings = {
+            path: _settings_bytes(path)
+            for path in (Path(config_path), ProjectStore(config_path).path)
+        }
     mckp = Mackeep(config_file, read_only=bool(args["--dry-run"] or args["backup"]))
+    if backup_settings and Path(mckp.config.config_path) not in backup_settings:
+        raise ConfigError("Settings path changed while starting backup; retry the backup.")
     if args["backup"] and not Path(mckp.config.config_path).is_file():
         message = f"Missing settings file: {mckp.config.config_path}. Backup and cleanup skipped; previous backups retained."
         if not json_mode:
@@ -1258,6 +1278,7 @@ def _run(args: dict[str, Any], json_mode: bool, stdout: TextIO) -> None:
         detail=_detail_level(args.get("--detail")),
         max_actions=_max_actions(args.get("--max-actions")),
         replace_backup=not args["--force-no"],
+        backup_settings=backup_settings,
     )
 
     if args["--force"]:

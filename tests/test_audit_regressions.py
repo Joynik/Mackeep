@@ -260,6 +260,8 @@ def test_commit_failure_rolls_back_data_and_ownership(home):
     index = backup / ".mackeep-state/owners.json"
     original = index.read_bytes()
     (home / "app").write_text("replacement")
+    (home / "new").write_text("new owner entry")
+    definition(home, "app\nnew")
     replace = os.replace
 
     def fail_index(source, destination):
@@ -271,6 +273,7 @@ def test_commit_failure_rolls_back_data_and_ownership(home):
         assert run("--force", "backup") != 0
     assert (backup / "app").read_text() == "previous"
     assert index.read_bytes() == original
+    assert not (backup / "new").exists()
 
 
 def test_shared_nested_file_survives_other_app_exclusion(home):
@@ -742,3 +745,33 @@ def test_path_mapping_refuses_external_entries_without_permission(home, absolute
     assert Path(stored).is_relative_to(backup / ".mackeep-external")
     assert outside.read_bytes() == b"untouched external data"
     assert not backup.exists()
+
+
+def test_storage_lock_rejects_case_alias(home):
+    from mackeep.locking import storage_lock
+
+    root = home / "LockTarget"
+    alias = home / "locktarget"
+    root.mkdir()
+    if sys.platform != "darwin" or not alias.exists():
+        pytest.skip("requires a case-insensitive volume on macOS")
+    with (
+        storage_lock(str(root)),
+        pytest.raises(ConfigError, match="Another Mackeep operation"),
+        storage_lock(str(alias)),
+    ):
+        pytest.fail("both locks were acquired")
+
+
+def test_truncated_plan_digest_covers_omitted_actions():
+    def summary(path):
+        reporter = _JsonReporter(io.StringIO(), collect=True, max_actions=1)
+        reporter("copy", {"src": "first", "dst": "first", "size_bytes": 1})
+        reporter("copy", {"src": path, "dst": path, "size_bytes": 1})
+        return reporter.actions, reporter.summary({"audit"})
+
+    first_actions, first_summary = summary("second")
+    next_actions, next_summary = summary("third")
+    assert first_actions == next_actions
+    assert first_summary.pop("action_digest") != next_summary.pop("action_digest")
+    assert first_summary == next_summary

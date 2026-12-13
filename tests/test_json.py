@@ -718,6 +718,25 @@ def test_the_json_dry_run_detail_files_reports_the_conflicts(home, capsys):
     assert action["size_bytes"] == len("keep")
 
 
+def test_truncated_restore_keeps_overwrite_flag_on_copy(home, capsys):
+    """A retained copy row describes the replacement even when conflict details are omitted."""
+    write_app_config(
+        home,
+        "[application]\nname = Test App\n\n[configuration_files]\n.tree\n",
+    )
+    (home / ".tree").write_text("current")
+    backup = home / "storage" / "Mackeep"
+    (backup / ".tree").write_text("previous")
+
+    data, code = run_json(capsys, "restore", "--dry-run", "--max-actions", "1")
+
+    assert code == 0
+    assert data["summary"]["truncated"] is True
+    assert len(data["actions"]) == 1
+    assert data["actions"][0]["action"] == "copy"
+    assert data["actions"][0]["would_overwrite"] is True
+
+
 def test_the_json_dry_run_detail_files_reports_the_stale_files(home, capsys):
     """The files of the backup that are now excluded are reported."""
     write_app_config(

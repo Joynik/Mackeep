@@ -308,3 +308,120 @@ def test_scan_failure_retains_unindexed_data(home):
     with patch("mackeep.cleanup._obsolete_paths", side_effect=PermissionError("scan blocked")):
         assert run("--force", "backup") == 1
     assert (backup / "untracked").read_text() == "keep on error"
+
+
+def test_link_installed_after_first_backup_keeps_its_target(home):
+    backup = setup(home)
+    (home / "app").write_text("indexed")
+    assert run("--force", "backup") == 0
+    definition(home, "app\nnew")
+    (home / "new").write_text("only copy")
+    assert run("--force", "link", "install", "audit") == 0
+    assert (home / "new").is_symlink()
+    assert run("--force", "backup") == 0
+    assert (backup / "new").read_text() == "only copy"
+    assert (home / "new").read_text() == "only copy"
+
+
+def test_restore_file_cannot_replace_directory_with_local_exclusion(home):
+    setup(home)
+    local = home / "app"
+    local.write_text("backup file")
+    assert run("--force", "backup") == 0
+    local.unlink()
+    local.mkdir()
+    excluded = local / "keep"
+    excluded.write_text("only copy")
+    definition(home, "app", exclude="keep")
+    assert run("--force", "restore", "audit", "--dry-run") == 1
+    assert run("--force", "restore", "audit") == 1
+    assert excluded.read_text() == "only copy"
+
+
+def test_case_only_backup_path_change_retains_new_copy(home):
+    backup = setup(home, "File")
+    (home / "File").write_text("original")
+    if not (home / "file").exists():
+        pytest.skip("requires a case-insensitive volume")
+    assert run("--force", "backup", "audit") == 0
+    (home / "file").write_text("updated")
+    definition(home, "file")
+    assert run("--force", "backup", "audit") == 0
+    assert (backup / "file").read_text() == "updated"
+    assert run("--force", "backup") == 0
+    assert (backup / "file").read_text() == "updated"
+
+
+def test_selection_change_before_copy_prevents_cleanup(home):
+    from mackeep_cli import main
+
+    backup = setup(home)
+    (home / "app").write_text("app")
+    (home / "other").write_text("other")
+    definition(home, "other", name="other")
+    config = home / ".mackeep.cfg"
+    initial = config.read_text()
+    config.write_text(initial + "other\n")
+    assert run("--force", "backup") == 0
+    config.write_text(initial)
+    select = main._resolve_apps
+
+    def change_selection(*args, **kwargs):
+        selected = select(*args, **kwargs)
+        config.write_text(initial + "other\n")
+        return selected
+
+    with patch.object(main, "_resolve_apps", side_effect=change_selection):
+        assert run("--force", "backup") == 1
+    assert (backup / "other").read_text() == "other"
+
+
+def test_case_alias_keeps_other_owners_backup(home):
+    backup = setup(home, "Tree/keep")
+    (home / "Tree").mkdir()
+    if not (home / "tree").exists():
+        pytest.skip("requires a case-insensitive volume")
+    (home / "Tree/keep").write_text("owned by audit")
+    assert run("--force", "backup", "audit") == 0
+
+    definition(home, "tree", exclude="tree/keep", name="other")
+    assert run("--force", "backup", "other") == 0
+    assert (backup / "Tree/keep").read_text() == "owned by audit"
+
+    definition(home, "tree/keep", name="other")
+    assert run("--force", "backup", "other") == 0
+    definition(home, "")
+    assert run("--force", "backup", "audit") == 0
+    assert (backup / "Tree/keep").read_text() == "owned by audit"
+
+
+def test_unchanged_ownership_index_is_not_replaced(home):
+    backup = setup(home)
+    (home / "app").write_text("first")
+    assert run("--force", "backup") == 0
+    index = backup / ".mackeep-state/owners.json"
+    before = index.stat()
+    (home / "app").write_text("second")
+    assert run("--force", "backup") == 0
+    after = index.stat()
+    assert (after.st_ino, after.st_mtime_ns) == (before.st_ino, before.st_mtime_ns)
+    assert (backup / "app").read_text() == "second"
+
+
+def test_shared_backup_entry_cannot_be_copied_through_a_staged_link(home):
+    backup = setup(home, "tree/sub/keep")
+    subtree = home / "tree/sub"
+    subtree.mkdir(parents=True)
+    (subtree / "keep").write_text("shared")
+    assert run("--force", "backup", "audit") == 0
+
+    (subtree / "keep").unlink()
+    subtree.rmdir()
+    elsewhere = home / "elsewhere"
+    elsewhere.mkdir()
+    subtree.symlink_to(elsewhere, target_is_directory=True)
+
+    definition(home, "tree", name="other")
+    assert run("--force", "backup", "other") == 1
+    assert (backup / "tree/sub/keep").read_text() == "shared"
+    assert not (elsewhere / "keep").exists()
