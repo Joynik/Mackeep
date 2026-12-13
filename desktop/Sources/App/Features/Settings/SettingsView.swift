@@ -12,35 +12,26 @@ struct SettingsView: View {
     /// The rule of the global exclusions that is written.
     @State private var newExclude: String = ""
 
-    /// The field that has the focus, the settings are written when it
-    /// leaves it.
-    @FocusState private var focusedField: Field?
-
-    /// The fields that hold a value that is written.
-    private enum Field: Hashable {
-        case storagePath
-        case directory
-    }
-
     /// The same inset on both sides of every settings row.
     private let rowInsets = EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12)
 
     var body: some View {
         Form {
-            AppearanceSettingsSection(environment: environment)
+            storage
                 .listRowInsets(rowInsets)
             ProjectsSettingsSection(model: model)
                 .listRowInsets(rowInsets)
-            locations
-                .listRowInsets(rowInsets)
-            ToolSettingsSection(model: model)
-                .listRowInsets(rowInsets)
-            storage
-                .listRowInsets(rowInsets)
             exclusions
+                .listRowInsets(rowInsets)
+            AppearanceSettingsSection(environment: environment)
                 .listRowInsets(rowInsets)
             SecuritySettingsSection(model: model)
                 .listRowInsets(rowInsets)
+            Section(L10n.string("settings.advanced")) {
+                locationRows
+                ToolSettingsRows(model: model)
+            }
+            .listRowInsets(rowInsets)
         }
         .formStyle(.grouped)
         .labeledContentStyle(CenteredSettingsRowStyle())
@@ -61,23 +52,16 @@ struct SettingsView: View {
             // first time, the window does not wait for them.
             model.load()
         }
-        .onChange(of: focusedField) { _, _ in
-            // The value of a field is written when it loses the focus, the
-            // user does not have to press Enter.
-            model.save()
-        }
     }
 
     /// The storage of Mackeep.
     private var storage: some View {
         Section(L10n.string("settings.storage.title")) {
-            Picker("", selection: $model.engine) {
+            Picker(L10n.string("settings.storage.type"), selection: $model.engine) {
                 ForEach(StorageEngine.allCases) { engine in
                     Text(engine.title).tag(engine)
                 }
             }
-            .labelsHidden()
-            .frame(maxWidth: .infinity, alignment: .trailing)
             .onChange(of: model.engine) {
                 model.save()
             }
@@ -94,44 +78,34 @@ struct SettingsView: View {
                 .foregroundStyle(model.engine.isAvailable ? .green : .orange)
             }
 
-            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
-                if model.engine == .fileSystem {
-                    GridRow(alignment: .center) {
-                        storageFieldLabel("settings.storage.path")
-                        HStack {
-                            TextField("", text: $model.storagePath)
-                                .textFieldStyle(AppFieldStyle())
-                                .multilineTextAlignment(.leading)
-                                .accessibilityLabel(L10n.string("settings.storage.path"))
-                                .focused($focusedField, equals: .storagePath)
-                                .onSubmit {
-                                    model.save()
-                                }
-                            Button {
-                                chooseFolder()
-                            } label: {
-                                Image(systemName: "folder")
-                            }
-                            .help(L10n.string("settings.storage.choose"))
+            if model.engine == .fileSystem {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L10n.string("settings.storage.path"))
+                    HStack(spacing: 8) {
+                        LeadingTextField(
+                            text: $model.storagePath,
+                            onSubmit: { model.save() }, onEditingEnded: { model.save() }
+                        )
+                        .appFieldStyle()
+                        .accessibilityLabel(L10n.string("settings.storage.path"))
+                        Button {
+                            chooseFolder()
+                        } label: {
+                            Image(systemName: "folder")
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .help(L10n.string("settings.storage.choose"))
                     }
-                    Divider()
-                        .gridCellUnsizedAxes(.horizontal)
                 }
+            }
 
-                GridRow(alignment: .center) {
-                    storageFieldLabel("settings.storage.directory")
-                    TextField("", text: $model.directory)
-                        .textFieldStyle(AppFieldStyle())
-                        .multilineTextAlignment(.leading)
-                        .accessibilityLabel(L10n.string("settings.storage.directory"))
-                        .focused($focusedField, equals: .directory)
-                        .onSubmit {
-                            model.save()
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.string("settings.storage.directory"))
+                LeadingTextField(
+                    text: $model.directory,
+                    onSubmit: { model.save() }, onEditingEnded: { model.save() }
+                )
+                .appFieldStyle()
+                .accessibilityLabel(L10n.string("settings.storage.directory"))
             }
 
             LabeledContent(L10n.string("settings.storage.resolved")) {
@@ -141,25 +115,6 @@ struct SettingsView: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
-        }
-    }
-
-    /// Size the field labels using every translated label in the storage section.
-    private func storageFieldLabel(_ key: String) -> some View {
-        ZStack(alignment: .leading) {
-            ForEach(
-                [
-                    "settings.storage.available",
-                    "settings.storage.path",
-                    "settings.storage.directory",
-                    "settings.storage.resolved"
-                ], id: \.self
-            ) { label in
-                Text(L10n.string(label))
-                    .hidden()
-                    .accessibilityHidden(true)
-            }
-            Text(L10n.string(key))
         }
     }
 
@@ -175,27 +130,25 @@ struct SettingsView: View {
                 .foregroundStyle(.orange)
             }
 
-            HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
                 FieldInfoLabel(
                     title: L10n.string("settings.exclusions.rule"),
                     hint: L10n.string("settings.exclusions.placeholder"))
-                TextField(
-                    "",
-                    text: $newExclude
-                )
-                .textFieldStyle(AppFieldStyle())
-                .accessibilityLabel(L10n.string("settings.exclusions.rule"))
-                .font(.callout.monospaced())
+                HStack(spacing: 8) {
+                    LeadingTextField(text: $newExclude, monospaced: true)
+                        .appFieldStyle()
+                        .accessibilityLabel(L10n.string("settings.exclusions.rule"))
 
-                Button {
-                    model.addGlobalExclude(newExclude)
-                    newExclude = ""
-                    model.save()
-                } label: {
-                    Image(systemName: "plus")
+                    Button {
+                        model.addGlobalExclude(newExclude)
+                        newExclude = ""
+                        model.save()
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .disabled(newExclude.isEmpty)
+                    .help(L10n.string("settings.exclusions.add"))
                 }
-                .disabled(newExclude.isEmpty)
-                .help(L10n.string("settings.exclusions.add"))
             }
 
             if model.globalExclude.isEmpty {
@@ -224,41 +177,31 @@ struct SettingsView: View {
     }
 
     /// Where the files of Mackeep are.
-    private var locations: some View {
-        Section(L10n.string("settings.locations.title")) {
-            LabeledContent(L10n.string("settings.locations.config")) {
-                HStack {
-                    Spacer(minLength: 8)
-                    Text(model.configFilePath)
-                        .font(.callout.monospaced())
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Button {
-                        reveal(model.configFilePath)
-                    } label: {
-                        Image(systemName: "folder")
-                    }
-                    .help(L10n.string("settings.locations.reveal"))
-                    .disabled(model.configFilePath.isEmpty)
-                }
-            }
+    @ViewBuilder
+    private var locationRows: some View {
+        location("settings.locations.config", path: model.configFilePath)
+        location("settings.locations.apps", path: model.customAppsDir, id: "settings.customAppsDir")
+        location("settings.locations.projects", path: model.projectsFilePath)
+    }
 
-            LabeledContent(L10n.string("settings.locations.apps")) {
-                HStack {
-                    Spacer(minLength: 8)
-                    Text(model.customAppsDir)
-                        .font(.callout.monospaced())
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .accessibilityIdentifier("settings.customAppsDir")
-                    Button {
-                        reveal(model.customAppsDir)
-                    } label: {
-                        Image(systemName: "folder")
-                    }
-                    .help(L10n.string("settings.locations.reveal"))
-                    .disabled(model.customAppsDir.isEmpty)
+    private func location(_ key: String, path: String, id: String? = nil) -> some View {
+        LabeledContent(L10n.string(key)) {
+            HStack {
+                Spacer(minLength: 8)
+                Text(path)
+                    .font(.callout.monospaced())
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+                    .help(path)
+                    .accessibilityIdentifier(id ?? key)
+                Button {
+                    reveal(path)
+                } label: {
+                    Image(systemName: "folder")
                 }
+                .help(L10n.string("settings.locations.reveal"))
+                .disabled(path.isEmpty)
             }
         }
     }
@@ -279,7 +222,12 @@ struct SettingsView: View {
     /// Show a path in the Finder.
     private func reveal(_ path: String) {
         guard !path.isEmpty else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+        let url = URL(fileURLWithPath: path)
+        if FileManager.default.fileExists(atPath: path) {
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        } else {
+            NSWorkspace.shared.open(url.deletingLastPathComponent())
+        }
     }
 }
 

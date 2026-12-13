@@ -28,16 +28,10 @@ struct ProjectDetailView: View {
                     .foregroundStyle(.secondary)
                     .padding(.top, 4)
                 }
-                HStack(spacing: 8) {
-                    Button(action: onEdit) {
-                        Label(L10n.string("applications.edit"), systemImage: "pencil")
-                    }
-                    Button(action: onCopy) {
-                        Label(L10n.string("applications.copy"), systemImage: "doc.on.doc")
-                    }
-                    Button(role: .destructive, action: onDelete) {
-                        Label(L10n.string("applications.delete"), systemImage: "trash")
-                    }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { actionButtons }.fixedSize(
+                        horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 8) { actionButtons }
                 }
                 .appControlSize()
                 CardView(title: L10n.string("applications.paths.title")) {
@@ -68,6 +62,19 @@ struct ProjectDetailView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .task(id: [project.root] + project.files) { await estimateSize() }
+    }
+
+    @ViewBuilder
+    private var actionButtons: some View {
+        Button(action: onEdit) {
+            Label(L10n.string("applications.edit"), systemImage: "pencil")
+        }
+        Button(action: onCopy) {
+            Label(L10n.string("applications.duplicate"), systemImage: "doc.on.doc")
+        }
+        Button(role: .destructive, action: onDelete) {
+            Label(L10n.string("applications.delete"), systemImage: "trash")
+        }
     }
 
     private func estimateSize() async {

@@ -28,17 +28,19 @@ struct ApplicationCreatorView: View {
 
             Form {
                 Section {
-                    TextField(
-                        L10n.string("editor.create.name.placeholder"),
-                        text: $model.displayName
+                    LeadingTextField(
+                        text: $model.displayName,
+                        placeholder: L10n.string("editor.create.name.placeholder")
                     )
-                    .textFieldStyle(AppFieldStyle())
+                    .appFieldStyle()
+                    .accessibilityLabel(L10n.string("editor.create.name.placeholder"))
                     .accessibilityIdentifier("editor.create.name")
-                    TextField(
-                        L10n.string("editor.create.identifier.placeholder"),
-                        text: $model.name
+                    LeadingTextField(
+                        text: $model.name,
+                        placeholder: L10n.string("editor.create.identifier.placeholder")
                     )
-                    .textFieldStyle(AppFieldStyle())
+                    .appFieldStyle()
+                    .accessibilityLabel(L10n.string("editor.create.identifier.placeholder"))
                     .accessibilityIdentifier("editor.create.identifier")
                 }
             }

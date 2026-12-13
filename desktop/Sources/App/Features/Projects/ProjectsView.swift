@@ -62,11 +62,11 @@ struct ProjectsView: View {
     private var toolbar: some View {
         VStack(spacing: 13) {
             HStack(spacing: 8) {
-                TextField(
-                    L10n.string("projects.search"),
-                    text: $model.search
+                LeadingTextField(
+                    text: $model.search,
+                    placeholder: L10n.string("projects.search")
                 )
-                .textFieldStyle(AppFieldStyle())
+                .appFieldStyle()
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel(L10n.string("projects.search"))
 
@@ -93,28 +93,6 @@ struct ProjectsView: View {
                 }
                 .help(L10n.string("applications.create.add"))
                 .accessibilityIdentifier("projects.create.button")
-
-                Button {
-                    copySelected()
-                } label: {
-                    Label(
-                        L10n.string("applications.copy"),
-                        systemImage: "doc.on.doc"
-                    )
-                }
-                .help(L10n.string("applications.copy"))
-                .disabled(model.selectedProject == nil)
-
-                Button {
-                    deleting = model.selectedProject
-                } label: {
-                    Label(
-                        L10n.string("applications.delete"),
-                        systemImage: "trash"
-                    )
-                }
-                .help(L10n.string("applications.delete"))
-                .disabled(model.selectedProject == nil)
 
                 Spacer(minLength: 8)
             }

@@ -36,53 +36,85 @@ struct BackupView: View {
 
     /// The buttons of the section.
     private var actions: some View {
-        HStack(spacing: 12) {
-            Button {
-                model.dryRun()
-            } label: {
-                Label(L10n.string("backup.dryRun"), systemImage: "list.bullet.clipboard")
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                operationButtons
+                Spacer(minLength: 12)
+                utilityButtons
             }
-            .keyboardShortcut("r", modifiers: .command)
-            .disabled(model.isRunning)
-
-            Button {
-                model.backup()
-            } label: {
-                Label(L10n.string("backup.run"), systemImage: "arrow.up.circle")
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 12) { operationButtons }
+                HStack(spacing: 12) { utilityButtons }
             }
-            .keyboardShortcut("b", modifiers: .command)
-            .disabled(model.isRunning)
-
-            Button {
-                showsRestoreConfirmation = true
-            } label: {
-                Label(L10n.string("backup.restore"), systemImage: "arrow.down.circle")
-            }
-            .disabled(model.isRunning)
-
-            if model.isRunning && model.canCancel {
-                Button(role: .destructive) {
-                    model.cancel()
-                } label: {
-                    Label(L10n.string("backup.cancel"), systemImage: "stop.circle")
-                }
-                .disabled(model.isStopping)
-                if model.isStopping { Text(L10n.string("backup.stopping")).font(.caption) }
-            }
-
-            Spacer(minLength: 12)
-
-            Button {
-                showsHistory = true
-            } label: {
-                Label(L10n.string("backup.history"), systemImage: "clock.arrow.circlepath")
-            }
-
-            FieldInfoLabel(
-                title: L10n.string("backup.mode.title"),
-                hint: L10n.string("backup.mode.hint"), iconOnly: true)
         }
         .padding(12)
+    }
+
+    @ViewBuilder
+    private var operationButtons: some View {
+        if model.displayedCommand != nil {
+            previewButton
+        }
+        if model.isPreview, model.displayedCommand == "backup", model.plan != nil {
+            backupButton.buttonStyle(.borderedProminent)
+        } else {
+            backupButton
+        }
+
+        Button {
+            showsRestoreConfirmation = true
+        } label: {
+            Label(L10n.string("backup.restore"), systemImage: "arrow.down.circle")
+        }
+        .disabled(model.isRunning)
+        .fixedSize()
+    }
+
+    @ViewBuilder
+    private var utilityButtons: some View {
+        if model.isRunning && model.canCancel {
+            Button(role: .destructive) {
+                model.cancel()
+            } label: {
+                Label(L10n.string("backup.cancel"), systemImage: "stop.circle")
+            }
+            .disabled(model.isStopping)
+            .fixedSize()
+            if model.isStopping { Text(L10n.string("backup.stopping")).font(.caption) }
+        }
+
+        Button {
+            showsHistory = true
+        } label: {
+            Label(L10n.string("backup.history"), systemImage: "clock.arrow.circlepath")
+        }
+        .fixedSize()
+
+        FieldInfoLabel(
+            title: L10n.string("backup.mode.title"),
+            hint: L10n.string("backup.mode.hint"), iconOnly: true)
+    }
+
+    private var previewButton: some View {
+        Button {
+            model.dryRun()
+        } label: {
+            Label(L10n.string("backup.previewPlan"), systemImage: "list.bullet.clipboard")
+        }
+        .keyboardShortcut("r", modifiers: .command)
+        .disabled(model.isRunning)
+        .fixedSize()
+    }
+
+    private var backupButton: some View {
+        Button {
+            model.backup()
+        } label: {
+            Label(L10n.string("backup.run"), systemImage: "arrow.up.circle")
+        }
+        .keyboardShortcut("b", modifiers: .command)
+        .disabled(model.isRunning)
+        .fixedSize()
     }
 
     /// The latest preview or execution report.
@@ -104,13 +136,16 @@ struct BackupView: View {
                 Image(systemName: "arrow.triangle.2.circlepath")
             }
         } description: {
-            Text(L10n.string("backup.empty.message"))
+            Text(L10n.string("backup.previewHint"))
+        } actions: {
+            previewButton.buttonStyle(.borderedProminent)
         }
     }
 
     /// Plans and execution results use the same table, with an explicit operation heading.
     private var report: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let rows = model.visibleActions
+        return VStack(alignment: .leading, spacing: 0) {
             HStack {
                 let operation =
                     model.displayedCommand == "restore"
@@ -154,7 +189,7 @@ struct BackupView: View {
                     Text(
                         L10n.string(
                             "backup.summary",
-                            summary.totalActions,
+                            rows.count,
                             summary.files ?? 0,
                             ByteCountFormatter.string(
                                 fromByteCount: Int64(summary.totalBytes),
@@ -179,7 +214,8 @@ struct BackupView: View {
                     .padding(.bottom, 8)
             }
             PlanTableView(
-                actions: model.visibleActions, isPreview: model.isPreview,
+                actions: rows, isPreview: model.isPreview,
+                showsDestination: model.displayedCommand == "restore",
                 willOverwrite: model.willOverwrite)
         }
     }

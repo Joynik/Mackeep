@@ -63,26 +63,20 @@ struct PathEditorView: View {
 
             Divider()
 
-            HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
                 FieldInfoLabel(
                     title: L10n.string("editor.paths.label"),
                     hint: L10n.string("editor.paths.placeholder"))
-                TextField(
-                    "",
-                    text: $newPath
-                )
-                .textFieldStyle(AppFieldStyle())
-                .accessibilityLabel(L10n.string("editor.paths.label"))
-                .font(.callout.monospaced())
-                .lineLimit(1)
-                .onSubmit {
-                    add()
-                }
+                HStack(spacing: 8) {
+                    LeadingTextField(text: $newPath, monospaced: true, onSubmit: add)
+                        .appFieldStyle()
+                        .accessibilityLabel(L10n.string("editor.paths.label"))
 
-                Button(L10n.string("editor.paths.add")) {
-                    add()
+                    Button(L10n.string("editor.paths.add")) {
+                        add()
+                    }
+                    .disabled(newPath.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-                .disabled(newPath.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
     }

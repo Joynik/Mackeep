@@ -11,29 +11,29 @@ struct ProjectEditorView: View {
         VStack(spacing: 0) {
             Form {
                 Section {
-                    HStack(alignment: .center, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 6) {
                         FieldInfoLabel(
                             title: L10n.string("projects.name"),
                             hint: L10n.string("editor.name.placeholder"))
                         LeadingTextField(text: $project.name)
                             .appFieldStyle()
-                            .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityLabel(L10n.string("projects.name"))
                     }
-                    HStack(alignment: .center, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 6) {
                         FieldInfoLabel(
                             title: L10n.string("projects.root"),
                             hint: L10n.string("projects.paths.help"))
-                        LeadingTextField(text: $project.root)
-                            .appFieldStyle()
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityLabel(L10n.string("projects.root"))
-                        Button {
-                            chooseRoot()
-                        } label: {
-                            Image(systemName: "folder")
+                        HStack(spacing: 8) {
+                            LeadingTextField(text: $project.root)
+                                .appFieldStyle()
+                                .accessibilityLabel(L10n.string("projects.root"))
+                            Button {
+                                chooseRoot()
+                            } label: {
+                                Image(systemName: "folder")
+                            }
+                            .help(L10n.string("projects.chooseRoot"))
                         }
-                        .help(L10n.string("projects.chooseRoot"))
                     }
                 } header: {
                     BlockHeader(

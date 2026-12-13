@@ -32,6 +32,10 @@ final class SettingsModel {
     /// The path of the config file of Mackeep.
     private(set) var configFilePath: String = ""
 
+    var projectsFilePath: String {
+        configFilePath.isEmpty ? "" : configFilePath + ".projects.json"
+    }
+
     /// The directory where the custom application configs are read.
     private(set) var customAppsDir: String = ""
 

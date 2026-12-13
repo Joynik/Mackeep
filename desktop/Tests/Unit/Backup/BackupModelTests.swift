@@ -155,8 +155,10 @@ final class BackupModelTests: XCTestCase {
         try await waitForThePlan(model)
         XCTAssertEqual(model.visibleActions.map(\.action), ["copy", "copy"])
         XCTAssertTrue(model.visibleActions.allSatisfy { model.willOverwrite($0) })
-        model.filter = .copy
-        XCTAssertEqual(model.visibleActions.count, 2)
+        model.filter = .missing
+        XCTAssertTrue(model.visibleActions.isEmpty)
+        XCTAssertEqual(model.reportActions.count, 2)
+        XCTAssertTrue(model.reportActions.allSatisfy { model.willOverwrite($0) })
     }
 
     func testExecutionOverwriteFlagReachesTheTableRow() throws {

@@ -33,6 +33,8 @@ final class ProjectsModel {
     var filter: Filter = .all
     var presentedError: AppError?
     private let command: MackeepCommand?
+    private var hasLoaded = false
+    private var refreshID: UUID?
 
     init(command: MackeepCommand?) { self.command = command }
 
@@ -46,7 +48,26 @@ final class ProjectsModel {
 
     var selectedProject: MackeepProject? { projects.first { $0.id == selection } }
 
-    func load() async { _ = await perform(["projects", "list"]) }
+    func load() async {
+        guard let command, !isWorking, refreshID == nil else { return }
+        let request = UUID()
+        refreshID = request
+        isWorking = !hasLoaded
+        defer {
+            if refreshID == request {
+                refreshID = nil
+                isWorking = false
+            }
+        }
+        do {
+            let updated = try await Self.run(command, ["projects", "list"])
+            guard refreshID == request else { return }
+            if updated != projects { projects = updated }
+            hasLoaded = true
+        } catch {
+            if refreshID == request { present(error) }
+        }
+    }
 
     func save(_ project: MackeepProject) async -> Bool {
         do {
@@ -87,17 +108,26 @@ final class ProjectsModel {
 
     private func perform(_ arguments: [String]) async -> Bool {
         guard let command, !isWorking else { return false }
+        // A pending list response must never overwrite a later edit.
+        refreshID = nil
         isWorking = true
         defer { isWorking = false }
         do {
-            projects = try await Task.detached(priority: .userInitiated) {
-                try command.runJSON(["--json"] + arguments, as: [MackeepProject].self)
-            }.value
+            projects = try await Self.run(command, arguments)
+            hasLoaded = true
             return true
         } catch {
             present(error)
             return false
         }
+    }
+
+    private static func run(
+        _ command: MackeepCommand, _ arguments: [String]
+    ) async throws -> [MackeepProject] {
+        try await Task.detached(priority: .userInitiated) {
+            try command.runJSON(["--json"] + arguments, as: [MackeepProject].self)
+        }.value
     }
 
     private func present(_ error: Error) {

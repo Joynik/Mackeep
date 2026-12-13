@@ -49,6 +49,11 @@ struct RootView: View {
                 environment.applications.load()
             }
         }
+        .task(id: environment.settings.projectsEnabled && environment.settings.isToolSupported) {
+            if environment.settings.projectsEnabled && environment.settings.isToolSupported {
+                await environment.projects.load()
+            }
+        }
         .onChange(of: environment.settings.projectsEnabled) { _, enabled in
             if !enabled, selection == .projects { selection = .applications }
         }
@@ -113,7 +118,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
         switch self {
         case .projects: L10n.string("section.projects.title")
         case .applications: L10n.string("section.applications.title")
-        case .backup: L10n.string("section.backup.title")
+        case .backup: L10n.string("section.backup.shortTitle")
         case .settings: L10n.string("section.settings.title")
         }
     }

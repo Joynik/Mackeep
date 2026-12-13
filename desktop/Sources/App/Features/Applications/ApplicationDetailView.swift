@@ -87,51 +87,57 @@ struct ApplicationDetailView: View {
     /// The applications of the library cannot be changed, they have to be
     /// copied first.
     private var actions: some View {
-        HStack(spacing: 8) {
-            if application.isCustom {
-                Button {
-                    openWindow(value: application.name)
-                } label: {
-                    Label(
-                        L10n.string("applications.edit"),
-                        systemImage: "pencil"
-                    )
-                }
-            }
-
-            Button {
-                model.copyRequest = application
-            } label: {
-                Label(
-                    L10n.string("applications.copy"),
-                    systemImage: "doc.on.doc"
-                )
-            }
-
-            if application.isCustom {
-                Button(role: .destructive) {
-                    showsDeletion = true
-                } label: {
-                    Label(
-                        L10n.string("applications.delete"),
-                        systemImage: "trash"
-                    )
-                }
-            } else {
-                // The application of the library is not deleted, it is only
-                // removed from the list of the user
-                Button(role: .destructive) {
-                    model.delete(application)
-                } label: {
-                    Label(
-                        L10n.string("applications.delete"),
-                        systemImage: "trash"
-                    )
-                }
-            }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { actionButtons }.fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 8) { actionButtons }
         }
         // The controls of the panel have the same height, so they line up.
         .appControlSize()
+    }
+
+    @ViewBuilder
+    private var actionButtons: some View {
+        if application.isCustom {
+            Button {
+                openWindow(value: application.name)
+            } label: {
+                Label(
+                    L10n.string("applications.edit"),
+                    systemImage: "pencil"
+                )
+            }
+        }
+
+        Button {
+            model.copyRequest = application
+        } label: {
+            Label(
+                L10n.string("applications.duplicate"),
+                systemImage: "doc.on.doc"
+            )
+        }
+
+        if application.isCustom {
+            Button(role: .destructive) {
+                showsDeletion = true
+            } label: {
+                Label(
+                    L10n.string("applications.delete"),
+                    systemImage: "trash"
+                )
+            }
+        } else {
+            // The application of the library is not deleted, it is only
+            // removed from the list of the user
+            Button(role: .destructive) {
+                model.delete(application)
+            } label: {
+                Label(
+                    L10n.string("applications.delete"),
+                    systemImage: "trash"
+                )
+            }
+        }
     }
 
     /// The paths of the application.

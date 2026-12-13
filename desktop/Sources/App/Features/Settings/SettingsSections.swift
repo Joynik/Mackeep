@@ -26,42 +26,40 @@ struct SecuritySettingsSection: View {
 }
 
 /// The command line tool details.
-struct ToolSettingsSection: View {
+struct ToolSettingsRows: View {
     @Bindable var model: SettingsModel
 
+    @ViewBuilder
     var body: some View {
-        Section(L10n.string("settings.tool.title")) {
-            LabeledContent(L10n.string("settings.tool.path")) {
-                Text(model.mackeepPath)
-                    .font(.callout.monospaced())
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-            LabeledContent(L10n.string("settings.tool.version")) {
-                Text(model.mackeepVersion.isEmpty ? "—" : model.mackeepVersion)
-                    .font(.callout.monospaced())
-            }
+        LabeledContent(L10n.string("settings.tool.path")) {
+            Text(model.mackeepPath)
+                .font(.callout.monospaced())
+                .lineLimit(1)
+                .truncationMode(.middle)
+        }
+        LabeledContent(L10n.string("settings.tool.version")) {
+            Text(model.mackeepVersion.isEmpty ? "—" : model.mackeepVersion)
+                .font(.callout.monospaced())
+        }
 
-            if model.isToolKnown, !model.isToolSupported {
-                Label(
-                    L10n.string("settings.tool.versionMismatch"),
-                    systemImage: "exclamationmark.triangle"
-                )
-                .foregroundStyle(.orange)
-                Text(model.toolCompatibilityMessage)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Link(
-                    L10n.string("settings.tool.oldVersion.link"),
-                    destination: URL(
-                        string: "https://github.com/Joynik/mackeep#installation"
-                    )!
-                )
+        if model.isToolKnown, !model.isToolSupported {
+            Label(
+                L10n.string("settings.tool.versionMismatch"),
+                systemImage: "exclamationmark.triangle"
+            )
+            .foregroundStyle(.orange)
+            Text(model.toolCompatibilityMessage)
                 .font(.caption)
-            }
+                .foregroundStyle(.secondary)
+            Link(
+                L10n.string("settings.tool.oldVersion.link"),
+                destination: URL(
+                    string: "https://github.com/Joynik/mackeep#installation"
+                )!
+            )
+            .font(.caption)
         }
     }
-
 }
 
 /// The language and appearance controls.

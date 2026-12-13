@@ -13,10 +13,13 @@ struct LibraryView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                TextField(L10n.string("applications.search.placeholder"), text: $searchText)
-                    .textFieldStyle(AppFieldStyle())
-                    .frame(minWidth: 100, idealWidth: 180, maxWidth: 220)
-                    .accessibilityLabel(L10n.string("applications.search.placeholder"))
+                LeadingTextField(
+                    text: $searchText,
+                    placeholder: L10n.string("applications.search.placeholder")
+                )
+                .appFieldStyle()
+                .frame(minWidth: 100, idealWidth: 180, maxWidth: 220)
+                .accessibilityLabel(L10n.string("applications.search.placeholder"))
                 Toggle(
                     L10n.string("filter.applications.installed"),
                     isOn: $showsInstalled

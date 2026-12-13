@@ -127,7 +127,7 @@ struct ApplicationEditorView: View {
     private var form: some View {
         Form {
             Section {
-                HStack(alignment: .center, spacing: 16) {
+                VStack(alignment: .leading, spacing: 6) {
                     FieldInfoLabel(
                         title: L10n.string("editor.create.name.placeholder"),
                         hint: L10n.string("editor.name.placeholder"))
@@ -141,7 +141,6 @@ struct ApplicationEditorView: View {
                         )
                     )
                     .appFieldStyle()
-                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityLabel(L10n.string("editor.create.name.placeholder"))
                 }
             } header: {
@@ -267,7 +266,10 @@ extension ApplicationEditorView {
                 )
             )
             .font(.body.monospaced())
-            .padding(8)
+            .multilineTextAlignment(.leading)
+            // The native text editor already adds its own horizontal inset.
+            .padding(.horizontal, 3)
+            .padding(.vertical, AppControl.fieldInset)
             .accessibilityLabel(L10n.string("editor.text.label"))
         }
     }

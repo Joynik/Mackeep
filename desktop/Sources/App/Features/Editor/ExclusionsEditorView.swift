@@ -41,23 +41,20 @@ struct ExclusionsEditorView: View {
 
             Divider()
 
-            HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
                 FieldInfoLabel(
                     title: L10n.string("settings.exclusions.rule"),
                     hint: L10n.string("editor.exclusions.mask.placeholder"))
-                TextField(
-                    "",
-                    text: $mask
-                )
-                .textFieldStyle(AppFieldStyle())
-                .accessibilityLabel(L10n.string("settings.exclusions.rule"))
-                .font(.callout.monospaced())
-                .lineLimit(1)
+                HStack(spacing: 8) {
+                    LeadingTextField(text: $mask, monospaced: true)
+                        .appFieldStyle()
+                        .accessibilityLabel(L10n.string("settings.exclusions.rule"))
 
-                Button(L10n.string("editor.exclusions.mask.add")) {
-                    addMask()
+                    Button(L10n.string("editor.exclusions.mask.add")) {
+                        addMask()
+                    }
+                    .disabled(mask.isEmpty)
                 }
-                .disabled(mask.isEmpty)
             }
 
             if !mask.isEmpty {

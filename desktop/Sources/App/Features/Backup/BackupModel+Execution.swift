@@ -90,6 +90,11 @@ extension BackupModel {
         if terminationRequested || stopRequested || previewToken.isCancelled {
             throw CancellationError()
         }
+        if current.summary.truncated == true, current.summary.actionDigest == nil {
+            throw MackeepCommandError.invalidAnswer(
+                path: command.path,
+                message: "Update Mackeep CLI to verify the complete restore plan.")
+        }
         return current
     }
 

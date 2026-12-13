@@ -34,6 +34,46 @@ extension BackupModelTests {
         XCTAssertTrue(model.history.allSatisfy(\.succeeded))
     }
 
+    func testRestoreAsksForConfirmationWhenAnOmittedActionChanges() async throws {
+        let plan = """
+            {"schema_version":4,"actions":[],
+             "summary":{"apps":["demo"],"actions":{"copy":2},"total_actions":2,
+             "total_bytes":12,"truncated":true,"limit":1,"action_digest":"before"}}
+            """
+        let model = BackupModel(
+            command: try makeTool(plan: plan),
+            historyStore: HistoryStore(url: directory.appendingPathComponent("history.json")))
+        model.dryRunRestore()
+        try await waitForThePlan(model)
+        try plan.replacingOccurrences(of: "before", with: "after").write(
+            to: directory.appendingPathComponent("plan.json"), atomically: true, encoding: .utf8)
+        model.restore()
+        try await waitForThePlan(model)
+        XCTAssertNotNil(model.presentedError)
+        XCTAssertEqual(model.plan?.summary.actionDigest, "after")
+        XCTAssertNil(model.lastRun)
+        model.restore()
+        try await waitForThePlan(model)
+        XCTAssertEqual(model.lastRun?.succeeded, true)
+    }
+
+    func testRestoreRejectsTruncatedPlanFromOlderCLI() async throws {
+        let plan = """
+            {"schema_version":4,"actions":[],
+             "summary":{"apps":["demo"],"actions":{"copy":2},"total_actions":2,
+             "total_bytes":12,"truncated":true,"limit":1}}
+            """
+        let model = BackupModel(
+            command: try makeTool(plan: plan),
+            historyStore: HistoryStore(url: directory.appendingPathComponent("history.json")))
+        model.dryRunRestore()
+        try await waitForThePlan(model)
+        model.restore()
+        try await waitForThePlan(model)
+        XCTAssertNotNil(model.presentedError)
+        XCTAssertNil(model.lastRun)
+    }
+
     func testCancelledPreparationNeverLaunchesThePreview() async throws {
         let command = try makeTool()
         var entered = false

@@ -7,6 +7,7 @@ import SwiftUI
 enum AppControl {
     /// The height of the controls.
     static let height: CGFloat = 28
+    static let fieldInset: CGFloat = 8
 }
 
 extension View {
@@ -29,33 +30,14 @@ extension View {
     }
 }
 
-/// The style of the fields of the application.
-///
-/// The field of macOS has a fixed height, it does not grow with the control
-/// size, so the border is drawn here, with the height of the buttons. The
-/// system field is removed, so the field has only one border, and the text is
-/// on the left, as in the other fields of the application.
-struct AppFieldStyle: TextFieldStyle {
-    /// The height of the field.
-    static let height: CGFloat = AppControl.height
-
-    // TextFieldStyle requires this protocol witness name.
-    // swiftlint:disable:next identifier_name
-    func _body(configuration: TextField<Self._Label>) -> some View {
-        configuration
-            .textFieldStyle(.plain)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .modifier(AppFieldFrame())
-    }
-}
-
-/// Shared border and spacing for SwiftUI and AppKit fields.
+/// Draw the focus border around the entire padded control.
 private struct AppFieldFrame: ViewModifier {
+    var isFocused = false
+
     func body(content: Content) -> some View {
         content
-            .padding(.horizontal, 6)
+            .padding(.horizontal, AppControl.fieldInset)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: AppControl.height)
             .background {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -63,7 +45,9 @@ private struct AppFieldFrame: ViewModifier {
                     .overlay {
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
                             .strokeBorder(
-                                Color(nsColor: .separatorColor),
+                                isFocused
+                                    ? Color.accentColor.opacity(0.7)
+                                    : Color(nsColor: .separatorColor),
                                 lineWidth: 1
                             )
                     }
@@ -89,14 +73,39 @@ extension View {
 
 /// A single-line field with explicit native alignment, independent of Form defaults.
 struct LeadingTextField: NSViewRepresentable {
+    @Environment(\.isEnabled) private var isEnabled
     @Binding var text: String
+    @Binding private var isFocused: Bool
+    var placeholder: String?
+    var monospaced = false
+    var onSubmit: (() -> Void)?
+    var onEditingEnded: (() -> Void)?
+
+    init(
+        text: Binding<String>,
+        placeholder: String? = nil,
+        monospaced: Bool = false,
+        onSubmit: (() -> Void)? = nil,
+        onEditingEnded: (() -> Void)? = nil
+    ) {
+        _text = text
+        _isFocused = .constant(false)
+        self.placeholder = placeholder
+        self.monospaced = monospaced
+        self.onSubmit = onSubmit
+        self.onEditingEnded = onEditingEnded
+    }
 
     func makeNSView(context: Context) -> NSTextField {
-        let field = NSTextField(string: text)
+        let field = FocusReportingTextField(frame: .zero)
+        field.stringValue = text
+        field.focusRingType = .none
+        field.onFocus = { [weak coordinator = context.coordinator] in
+            coordinator?.field.isFocused = true
+        }
         field.isBezeled = false
         field.drawsBackground = false
         field.alignment = .left
-        field.font = .systemFont(ofSize: NSFont.systemFontSize)
         field.cell?.usesSingleLineMode = true
         field.cell?.isScrollable = true
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -105,27 +114,76 @@ struct LeadingTextField: NSViewRepresentable {
     }
 
     func updateNSView(_ field: NSTextField, context: Context) {
-        context.coordinator.text = $text
+        context.coordinator.field = self
         if field.stringValue != text { field.stringValue = text }
+        field.isEnabled = isEnabled
+        field.placeholderString = placeholder
+        field.font =
+            monospaced
+            ? .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+            : .systemFont(ofSize: NSFont.systemFontSize)
         field.alignment = .left
         (field.currentEditor() as? NSTextView)?.alignment = .left
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+    func makeCoordinator() -> Coordinator { Coordinator(field: self) }
 
     final class Coordinator: NSObject, NSTextFieldDelegate {
-        var text: Binding<String>
-        init(text: Binding<String>) { self.text = text }
+        var field: LeadingTextField
+
+        init(field: LeadingTextField) { self.field = field }
 
         func controlTextDidChange(_ notification: Notification) {
-            guard let field = notification.object as? NSTextField else { return }
-            text.wrappedValue = field.stringValue
+            guard let control = notification.object as? NSTextField else { return }
+            field.text = control.stringValue
+        }
+
+        func controlTextDidEndEditing(_ notification: Notification) {
+            field.isFocused = false
+            field.onEditingEnded?()
+        }
+
+        func control(
+            _ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector
+        ) -> Bool {
+            guard commandSelector == #selector(NSResponder.insertNewline(_:)),
+                let onSubmit = field.onSubmit
+            else { return false }
+            guard !textView.hasMarkedText() else { return false }
+            onSubmit()
+            return true
         }
     }
 }
 
 extension LeadingTextField {
-    func appFieldStyle() -> some View { modifier(AppFieldFrame()) }
+    func appFieldStyle() -> some View { StyledLeadingTextField(field: self) }
+
+    private struct StyledLeadingTextField: View {
+        var field: LeadingTextField
+        @State private var isFocused = false
+
+        var body: some View {
+            var field = field
+            field._isFocused = $isFocused
+            return field.modifier(AppFieldFrame(isFocused: isFocused))
+        }
+    }
+}
+
+private final class FocusReportingTextField: NSTextField {
+    var onFocus: (() -> Void)?
+
+    override func becomeFirstResponder() -> Bool {
+        guard super.becomeFirstResponder() else { return false }
+        onFocus?()
+        return true
+    }
+
+    override func selectText(_ sender: Any?) {
+        super.selectText(sender)
+        if currentEditor() != nil { onFocus?() }
+    }
 }
 
 /// A field label whose hint is available on hover and on click.

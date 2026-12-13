@@ -256,6 +256,9 @@ struct MackeepSummary: Codable, Equatable, Sendable {
     /// The maximum number of operations.
     let limit: Int?
 
+    /// Fingerprint of every action, including those omitted from a truncated plan.
+    var actionDigest: String?
+
     enum CodingKeys: String, CodingKey {
         case apps
         case actions
@@ -264,6 +267,7 @@ struct MackeepSummary: Codable, Equatable, Sendable {
         case files
         case truncated
         case limit
+        case actionDigest = "action_digest"
     }
 }
 

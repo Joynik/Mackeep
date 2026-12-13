@@ -164,7 +164,7 @@ final class LocalizationTests: XCTestCase {
 
         // The names of the tabs
         XCTAssertEqual(SidebarSection.applications.title, "Застосунки")
-        XCTAssertEqual(SidebarSection.backup.title, "Бекап і Відновлення")
+        XCTAssertEqual(SidebarSection.backup.title, "Резервні копії")
         XCTAssertEqual(SidebarSection.settings.title, "Налаштування")
     }
 

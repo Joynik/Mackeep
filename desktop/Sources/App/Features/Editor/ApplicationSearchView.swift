@@ -19,94 +19,52 @@ struct ApplicationSearchView: View {
             Text(L10n.string("editor.search.title"))
                 .font(.title3.weight(.semibold))
 
-            TextField(
-                L10n.string("editor.search.placeholder"),
-                text: $model.searchText
+            LeadingTextField(
+                text: $model.searchText,
+                placeholder: L10n.string("editor.search.placeholder"),
+                onSubmit: { model.search() }
             )
-            .textFieldStyle(AppFieldStyle())
-            .onSubmit {
-                model.search()
-            }
+            .appFieldStyle()
+            .accessibilityLabel(L10n.string("editor.search.placeholder"))
 
-            HStack {
-                Text(L10n.string("editor.search.count", model.results.count))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, 5)
-
-                Spacer()
-
-                if model.isSearching {
-                    ProgressView()
-                        .controlSize(.small)
-                }
-            }
+            Divider()
 
             if model.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text(L10n.string("editor.search.placeholder"))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .center)
-            } else if model.results.isEmpty && !model.isSearching {
+                Spacer()
+            } else if model.isSearching && model.results.isEmpty {
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if model.results.isEmpty {
                 Text(L10n.string("editor.search.empty"))
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .center)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                List(model.results) { file in
-                    HStack(spacing: 8) {
-                        Image(systemName: file.isDirectory ? "folder" : "doc")
-                            .foregroundStyle(.secondary)
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(file.isXDG ? "XDG" : "HOME").font(.caption).foregroundStyle(
-                                .secondary)
-                            Text(file.relativePath)
-                                .font(.callout.monospaced())
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                            if !file.sizeText.isEmpty {
-                                Text(file.sizeText)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(model.results) { file in
+                            if file.id != model.results.first?.id {
+                                Divider()
                             }
-                        }
-
-                        Spacer(minLength: 8)
-
-                        if model.isKnown(file) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(.tint)
-                                .help(L10n.string("editor.search.added"))
-                        } else {
-                            HStack(spacing: 8) {
-                                Button {
-                                    add(file)
-                                } label: {
-                                    Image(systemName: "plus.circle")
-                                }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(.tint)
-                                .help(L10n.string("editor.search.add"))
-
-                                Button {
-                                    exclude(file)
-                                } label: {
-                                    Image(systemName: "minus.circle")
-                                }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(.orange)
-                                .help(L10n.string("editor.search.exclude"))
-                            }
+                            resultRow(file)
                         }
                     }
-                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
                 }
-                .listStyle(.plain)
-                .contentMargins(.horizontal, 0, for: .scrollContent)
+                .background(Color(nsColor: .controlBackgroundColor))
+                .clipShape(RoundedRectangle(cornerRadius: 6))
             }
 
+            Divider()
+
             HStack {
+                if !model.results.isEmpty {
+                    Text(L10n.string("editor.search.count", model.results.count))
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    if model.isSearching {
+                        ProgressView().controlSize(.small)
+                    }
+                }
                 Spacer()
                 Button(L10n.string("editor.search.close")) {
                     dismiss()
@@ -118,6 +76,69 @@ struct ApplicationSearchView: View {
         .frame(width: 710, height: 480)
         // The controls of the window have the same height, so they line up.
         .appControlSize()
+    }
+
+    private func resultRow(_ file: FoundFile) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: file.isDirectory ? "folder.fill" : "doc")
+                .foregroundStyle(file.isDirectory ? Color.accentColor : Color.secondary)
+                .frame(width: 18)
+
+            Text(file.isXDG ? "XDG" : "HOME")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+                .frame(width: 36, alignment: .leading)
+
+            Text(file.relativePath)
+                .font(.callout.monospaced())
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .help(file.url.path)
+
+            Text(file.sizeText)
+                .font(.callout.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .fixedSize()
+
+            resultActions(file)
+                .frame(width: 56)
+        }
+        .padding(.horizontal, 12)
+        .frame(minHeight: 37)
+    }
+
+    @ViewBuilder
+    private func resultActions(_ file: FoundFile) -> some View {
+        if model.isKnown(file) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(.tint)
+                .help(L10n.string("editor.search.added"))
+        } else {
+            HStack(spacing: 4) {
+                Button {
+                    add(file)
+                } label: {
+                    Image(systemName: "plus.circle")
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.tint)
+                .help(L10n.string("editor.search.add"))
+
+                Button {
+                    exclude(file)
+                } label: {
+                    Image(systemName: "minus.circle")
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.orange)
+                .help(L10n.string("editor.search.exclude"))
+            }
+        }
     }
 
     /// Add a file to the application.

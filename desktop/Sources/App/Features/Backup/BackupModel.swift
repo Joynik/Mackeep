@@ -104,8 +104,10 @@ final class BackupModel {
         loadHistory()
     }
 
-    /// The actions of the plan, after the filter.
-    var visibleActions: [MackeepAction] {
+    var visibleActions: [MackeepAction] { reportActions.filter { filter.matches($0) } }
+
+    /// Normalize the protocol events into one row per displayed action.
+    var reportActions: [MackeepAction] {
         let actions = plan?.actions ?? executionActions
         func key(_ action: MackeepAction) -> String { "\(action.app)|\(action.src)|\(action.dst)" }
         func shouldShowOriginal(_ action: MackeepAction) -> Bool {
@@ -126,7 +128,7 @@ final class BackupModel {
                 app: action.app, action: "copy", src: action.src, dst: action.dst,
                 sizeBytes: action.sizeBytes, reason: action.reason, wouldOverwrite: true,
                 willRemove: action.willRemove)
-        }.filter { filter.matches($0) }
+        }
     }
 
     /// Overwrites are warnings attached to copy rows, never separate actions.

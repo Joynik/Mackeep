@@ -25,12 +25,10 @@ final class AppControlTests: XCTestCase {
         XCTAssertEqual(size, AppControl.height, accuracy: 0.5)
     }
 
-    func testTheFieldHasTheHeightOfTheControls() {
-        let size: CGFloat = height(
-            TextField("Path", text: .constant(""))
-                .textFieldStyle(AppFieldStyle())
+    func testSearchFieldHasTheHeightOfTheControls() {
+        let size = height(
+            LeadingTextField(text: .constant(""), placeholder: "Search").appFieldStyle()
         )
-
         XCTAssertEqual(size, AppControl.height, accuracy: 0.5)
     }
 
@@ -60,6 +58,7 @@ final class AppControlTests: XCTestCase {
         let native = try XCTUnwrap(field(in: hosting))
         XCTAssertEqual(native.stringValue, "Original")
         XCTAssertEqual(native.alignment, .left)
+        XCTAssertEqual(native.focusRingType, .none)
         XCTAssertNotNil(native.delegate)
         native.stringValue = "Typed name"
         native.delegate?.controlTextDidChange?(
