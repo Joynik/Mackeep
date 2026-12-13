@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+## 0.28.0 — 2026-12-13
+
+### Added
+
+- Show the project settings file location alongside application settings in Desktop.
+
+### Fixed
+
+- Prevent backup and restore from mixing projects that reuse a name or share a Unicode spelling.
+- Stop before changing a nonempty project snapshot when its ownership cannot be verified.
+- Keep symlink targets in backups and preserve local exclusions during restore conflicts.
+- Protect backup files when only path casing changes or backup selection changes during a run.
+- Serialize macOS storage operations that use case aliases for the same directory.
+- Verify every action in truncated Desktop restore plans.
+
+### Changed
+
+- Refresh projects in the background and align search results, focus outlines and text fields.
+- Show restore destinations and distinguish replacements from new entries in Desktop.
+- Simplify Desktop action panels, highlight the backup preview, and put storage settings first.
+- Align Desktop text fields and move form labels above the input.
+- Skip rewriting an unchanged backup index and reduce index validation work.
+
 ## 0.27.0 — 2026-11-19
 
 ### Changed
