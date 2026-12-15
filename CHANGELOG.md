@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.29.0 — 2026-12-15
+
+### Added
+
+- Back up selected SQLite application databases with committed WAL changes and restore checked
+  snapshots. Configure the suggested file extensions in Desktop settings.
+
+### Fixed
+
+- Count files only once in the Desktop size estimate when their parent folder is also selected.
+
 ## 0.28.0 — 2026-12-13
 
 ### Added
