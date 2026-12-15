@@ -142,10 +142,14 @@ class ApplicationsDatabase:
 
         # Add the configuration files to sync, as listed in the
         # config file (without the XDG ones)
+        sqlite_files: set[str] = set()
+        self.apps[app_name]["sqlite_files"] = sqlite_files
         home_files: set[str] = set()
         self.apps[app_name]["home_files"] = home_files
-        if config.has_section("configuration_files"):
-            for path in config.options("configuration_files"):
+        for section in ("configuration_files", "sqlite_databases"):
+            if not config.has_section(section):
+                continue
+            for path in config.options(section):
                 if not self.allow_external_paths and (
                     path.startswith("/") or ".." in path.split("/")
                 ):
@@ -160,6 +164,8 @@ class ApplicationsDatabase:
                     )
                     continue
                 config_files.add(path)
+                if section == "sqlite_databases":
+                    sqlite_files.add(path)
                 home_files.add(path)
 
         # Add the XDG configuration files to sync
@@ -179,8 +185,10 @@ class ApplicationsDatabase:
         # The XDG configuration files, as listed in the config file
         xdg_files: set[str] = set()
         self.apps[app_name]["xdg_files"] = xdg_files
-        if config.has_section("xdg_configuration_files"):
-            for path in config.options("xdg_configuration_files"):
+        for section in ("xdg_configuration_files", "xdg_sqlite_databases"):
+            if not config.has_section(section):
+                continue
+            for path in config.options(section):
                 if not self.allow_external_paths and (
                     path.startswith("/") or ".." in path.split("/")
                 ):
@@ -199,6 +207,8 @@ class ApplicationsDatabase:
                 if os.path.commonpath((xdg_path, home)) == home.rstrip(os.sep):
                     xdg_path = os.path.relpath(xdg_path, home)
                 config_files.add(xdg_path)
+                if section == "xdg_sqlite_databases":
+                    sqlite_files.add(xdg_path)
 
         # Add the exclusion rules
         exclude, exclude_problems = self._parse_exclusions(
@@ -415,6 +425,12 @@ class ApplicationsDatabase:
             set of str.
         """
         value = self.apps[name]["configuration_files"]
+        assert isinstance(value, set)
+        return value
+
+    def get_sqlite_files(self, name: str) -> set[str]:
+        """Return resolved paths explicitly configured for SQLite snapshots."""
+        value = self.apps[name].get("sqlite_files", set())
         assert isinstance(value, set)
         return value
 

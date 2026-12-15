@@ -7,17 +7,16 @@ extension ApplicationsModel {
         sizeTask?.cancel()
         sizeTask = Task {
             let worker = Task.detached(priority: .utility) {
-                var size = 0
-                var seen: Set<URL> = []
+                var urls = Set<URL>()
                 for (paths, isXDG) in [(application.files, false), (application.xdgFiles, true)] {
                     for path in paths where path.exists {
                         if Task.isCancelled { return 0 }
-                        let url = EditorPath.absoluteURL(of: path.path, isXDG: isXDG)
-                            .standardizedFileURL
-                        if seen.insert(url).inserted { size += Self.size(of: url) }
+                        urls.insert(
+                            EditorPath.absoluteURL(of: path.path, isXDG: isXDG)
+                                .standardizedFileURL)
                     }
                 }
-                return size
+                return Self.combinedSize(of: urls)
             }
             let size = await withTaskCancellationHandler {
                 await worker.value
@@ -26,6 +25,23 @@ extension ApplicationsModel {
             }
             if !Task.isCancelled { sizes[application.name] = size }
         }
+    }
+
+    /// A database selected inside a folder already contributes to that folder's size.
+    nonisolated static func combinedSize(of urls: Set<URL>) -> Int {
+        let paths = Set(urls.map(\.path))
+        var total = 0
+        for url in urls {
+            if Task.isCancelled { return 0 }
+            var parent = url.deletingLastPathComponent()
+            while parent.path != "/" && !paths.contains(parent.path) {
+                parent.deleteLastPathComponent()
+            }
+            if parent.path == url.path || !paths.contains(parent.path) {
+                total += size(of: url)
+            }
+        }
+        return total
     }
 
     /// The size of a file or of a directory.

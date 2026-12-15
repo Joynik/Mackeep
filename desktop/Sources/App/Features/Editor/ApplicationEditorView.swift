@@ -168,7 +168,8 @@ struct ApplicationEditorView: View {
                     onRemove: { path in
                         model.remember()
                         model.removePath(path)
-                    }
+                    },
+                    sqliteExtensions: environment.settings.sqlite.activeExtensions
                 )
             } header: {
                 BlockHeader(
@@ -197,7 +198,8 @@ struct ApplicationEditorView: View {
                     onRemove: { path in
                         model.remember()
                         model.removePath(path)
-                    }
+                    },
+                    sqliteExtensions: environment.settings.sqlite.activeExtensions
                 )
             } header: {
                 BlockHeader(

@@ -92,7 +92,12 @@ def validate_definition(data: bytes) -> None:
         name = parser.get("application", "name")
         if not isinstance(name, str) or not name.strip():
             raise ConfigError("Library definition has an empty application name")
-        for section in ("configuration_files", "xdg_configuration_files"):
+        for section in (
+            "configuration_files",
+            "xdg_configuration_files",
+            "sqlite_databases",
+            "xdg_sqlite_databases",
+        ):
             if parser.has_section(section):
                 for path in parser.options(section):
                     if path.startswith("/") or ".." in path.split("/"):

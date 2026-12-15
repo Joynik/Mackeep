@@ -20,6 +20,59 @@ struct PathEditorView: View {
     /// The path that is written.
     @State private var newPath: String = ""
 
+    var sqliteExtensions: Set<String> = []
+
+    private func scanFolder(_ path: EditorPath) -> Bool {
+        guard !sqliteExtensions.isEmpty && !path.usesSQLite else { return false }
+        return path.url.hasDirectoryPath
+            || paths.contains {
+                $0.usesSQLite && $0.path.hasPrefix(path.path + "/")
+            }
+    }
+
+    private func offersSQLite(_ path: EditorPath) -> Bool {
+        guard !sqliteExtensions.isEmpty else { return false }
+        return path.usesSQLite
+            || EditorPath.isSQLiteCandidate(path.url, extensions: sqliteExtensions)
+    }
+
+    private func isNested(_ path: EditorPath) -> Bool {
+        path.usesSQLite
+            && paths.contains {
+                !$0.usesSQLite && path.path.hasPrefix($0.path + "/")
+            }
+    }
+
+    private func pathText(_ path: String) -> some View {
+        Text(path).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle).help(path)
+    }
+
+    private func sqliteToggle(_ path: EditorPath, nested: Bool) -> some View {
+        Toggle(
+            L10n.string("editor.sqlite"),
+            isOn: Binding(
+                get: { path.usesSQLite },
+                set: { enabled in
+                    var updated = paths
+                    if let index = updated.firstIndex(where: { $0.id == path.id }) {
+                        if nested && !enabled {
+                            updated.remove(at: index)
+                        } else {
+                            updated[index].usesSQLite = enabled
+                        }
+                    } else if enabled {
+                        var selected = path
+                        selected.usesSQLite = true
+                        updated.append(selected)
+                    }
+                    paths = updated
+                })
+        )
+        .toggleStyle(.checkbox)
+        .fixedSize()
+        .help(L10n.string("editor.sqlite.help"))
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -33,22 +86,19 @@ struct PathEditorView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(paths) { path in
+                ForEach(paths.filter { !isNested($0) }) { path in
                     HStack(spacing: 8) {
+                        if offersSQLite(path) {
+                            sqliteToggle(path, nested: false)
+                        }
                         Image(
                             systemName: path.exists
                                 ? (path.url.hasDirectoryPath ? "folder" : "doc")
                                 : "questionmark.folder"
                         )
                         .foregroundStyle(path.exists ? Color.secondary : Color.orange)
-
-                        Text(path.path)
-                            .font(.callout.monospaced())
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-
+                        pathText(path.path)
                         Spacer(minLength: 8)
-
                         Button {
                             onRemove(path)
                         } label: {
@@ -57,6 +107,18 @@ struct PathEditorView: View {
                         .buttonStyle(.plain)
                         .foregroundStyle(.secondary)
                         .help(L10n.string("editor.paths.remove"))
+                    }
+                    if scanFolder(path) {
+                        SQLiteChildren(
+                            folder: path, extensions: sqliteExtensions, paths: paths
+                        ) { child in
+                            HStack(spacing: 8) {
+                                sqliteToggle(child, nested: true)
+                                pathText(String(child.path.dropFirst(path.path.count + 1)))
+                                Spacer()
+                            }
+                            .padding(.leading, 24)
+                        }
                     }
                 }
             }
@@ -87,5 +149,45 @@ struct PathEditorView: View {
         guard !path.isEmpty else { return }
         onAdd(path)
         newPath = ""
+    }
+}
+
+private struct SQLiteChildren<Row: View>: View {
+    let folder: EditorPath
+    let extensions: Set<String>
+    let paths: [EditorPath]
+    let row: (EditorPath) -> Row
+    @State private var matches: [String] = []
+
+    private var children: [EditorPath] {
+        let prefix = folder.path + "/"
+        let selected = paths.filter { $0.usesSQLite && $0.path.hasPrefix(prefix) }
+        let known = Set(paths.map(\.path))
+        let found = matches.map { prefix + $0 }.filter { !known.contains($0) }
+        return (selected + found.map { EditorPath(path: $0, isXDG: folder.isXDG) })
+            .filter { child in
+                !paths.contains { parent in
+                    parent.path.hasPrefix(prefix) && child.path.hasPrefix(parent.path + "/")
+                }
+            }.sorted { $0.path < $1.path }
+    }
+
+    var body: some View {
+        LazyVStack(alignment: .leading, spacing: 6) {
+            ForEach(children) { child in row(child) }
+        }
+        .task(id: extensions) {
+            let url = folder.url
+            let types = extensions
+            let scan = Task.detached(priority: .utility) {
+                EditorPath.databases(in: url, extensions: types)
+            }
+            let result = await withTaskCancellationHandler {
+                await scan.value
+            } onCancel: {
+                scan.cancel()
+            }
+            if !Task.isCancelled { matches = result }
+        }
     }
 }

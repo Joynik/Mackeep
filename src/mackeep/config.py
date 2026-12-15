@@ -81,6 +81,14 @@ class Config:
         self._global_xdg_exclude = self._parse_exclusions("xdg_exclude")
 
     @property
+    def sqlite_enabled(self) -> bool:
+        """Use SQLite snapshots only for explicitly selected databases."""
+        try:
+            return self._parser.getboolean("sqlite", "enabled", fallback=True)
+        except ValueError as exc:
+            raise ConfigError("sqlite.enabled must be true or false") from exc
+
+    @property
     def projects_enabled(self) -> bool:
         """Whether projects participate in global backup and restore."""
         try:

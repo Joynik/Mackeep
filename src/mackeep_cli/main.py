@@ -208,6 +208,8 @@ def _make_profile(
         ctx.dry_run,
         ctx.verbose,
     )
+    if ctx.mckp.config.sqlite_enabled:
+        app.set_sqlite_files(ctx.app_db.get_sqlite_files(app_name))
     app.replace_backup = ctx.replace_backup
     app.observer = ctx.observer
     config_file: str = ctx.mckp.config.config_path

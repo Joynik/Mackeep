@@ -21,6 +21,25 @@ struct SettingsView: View {
                 .listRowInsets(rowInsets)
             ProjectsSettingsSection(model: model)
                 .listRowInsets(rowInsets)
+            Section("SQLite") {
+                Toggle(L10n.string("editor.sqlite"), isOn: $model.sqlite.enabled)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .onChange(of: model.sqlite.enabled) { model.save() }
+                LabeledContent(L10n.string("settings.sqlite.extensions")) {
+                    LeadingTextField(
+                        text: $model.sqlite.extensions,
+                        onSubmit: { model.save() }, onEditingEnded: { model.save() }
+                    )
+                    .appFieldStyle()
+                    .accessibilityLabel(L10n.string("settings.sqlite.extensions"))
+                    .disabled(!model.sqlite.enabled)
+                }
+                Text(L10n.string("settings.sqlite.help"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .listRowInsets(rowInsets)
             exclusions
                 .listRowInsets(rowInsets)
             AppearanceSettingsSection(environment: environment)

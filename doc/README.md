@@ -297,6 +297,51 @@ does not discover arbitrary secrets inside file contents.
 Review the selected paths and storage permissions. See the
 [private-key example](syncing-private-keys.md) before overriding key definitions.
 
+## SQLite application backups
+
+Ordinary copying remains the default. In Desktop settings, SQLite is enabled by default so the
+application editor can offer a checkbox before matching paths, including files inside selected
+folders. The extension list is case-insensitive. Separate entries with commas. A leading dot is
+optional. The main configuration defaults are:
+
+```ini
+[sqlite]
+enabled = true
+extensions = db, sqlite, sqlite3, db3, s3db
+```
+
+Select each database explicitly. Changing extensions only changes suggestions. Setting
+`enabled = false` retains selections but uses ordinary copying, which can miss active WAL changes.
+Close applications before using ordinary copying. For CLI use, list database paths in the
+application definition, for example `~/.mackeep/example.cfg`:
+
+```ini
+[application]
+name = Example
+
+[configuration_files]
+Library/Example
+
+[sqlite_databases]
+Library/Example/store.db
+
+[xdg_sqlite_databases]
+example/settings.sqlite
+```
+
+Use the usual `mackeep-cli backup example` and `mackeep-cli restore example` commands. The CLI
+accepts explicitly marked databases with any extension. Only list the main database. Mackeep creates
+a standalone snapshot with SQLite's backup API and runs `PRAGMA quick_check`. It skips associated
+`-wal`, `-shm` and `-journal` files, including inside selected directories. A preview estimates
+sizes from existing files without opening a database. Invalid, encrypted or unsupported databases
+fail the operation instead of falling back to ordinary copying. Each snapshot represents one
+database, not a synchronized group of databases.
+
+Quit the application and its background processes before restoring. Mackeep checks for open local
+files before committing. Keep the app closed until restore finishes. Restore expects a standalone
+snapshot and removes old journals with rollback protection. Use regular files, not symbolic links.
+Link operations are unavailable for definitions using SQLite snapshots.
+
 ## Projects
 
 Projects are an optional, independent backup list. Application definitions and their HOME/XDG path

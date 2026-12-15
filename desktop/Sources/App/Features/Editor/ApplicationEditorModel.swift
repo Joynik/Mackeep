@@ -43,36 +43,33 @@ final class ApplicationEditorModel {
         }
     }
 
-    /// The paths of the application.
     var paths: [EditorPath] {
-        get {
-            document.values(inSection: "configuration_files").map {
-                EditorPath(path: $0)
-            }
-        }
-        set {
-            document.setOptionKeys(
-                newValue.map(\.path),
-                inSection: "configuration_files"
-            )
-            validate()
-        }
+        get { readPaths(xdg: false) }
+        set { writePaths(newValue, xdg: false) }
     }
 
-    /// The XDG paths of the application.
     var xdgPaths: [EditorPath] {
-        get {
-            document.values(inSection: "xdg_configuration_files").map {
-                EditorPath(path: $0, isXDG: true)
+        get { readPaths(xdg: true) }
+        set { writePaths(newValue, xdg: true) }
+    }
+
+    private func readPaths(xdg: Bool) -> [EditorPath] {
+        let prefix = xdg ? "xdg_" : ""
+        let ordinary = document.values(inSection: prefix + "configuration_files")
+        let databases = document.values(inSection: prefix + "sqlite_databases")
+        return ordinary.map { EditorPath(path: $0, isXDG: xdg) }
+            + databases.map { EditorPath(path: $0, isXDG: xdg, usesSQLite: true) }
+    }
+
+    private func writePaths(_ entries: [EditorPath], xdg: Bool) {
+        let prefix = xdg ? "xdg_" : ""
+        for (section, sqlite) in [("configuration_files", false), ("sqlite_databases", true)] {
+            let keys = entries.filter { $0.usesSQLite == sqlite }.map(\.path)
+            if keys != document.values(inSection: prefix + section) {
+                document.setOptionKeys(keys, inSection: prefix + section)
             }
         }
-        set {
-            document.setOptionKeys(
-                newValue.map(\.path),
-                inSection: "xdg_configuration_files"
-            )
-            validate()
-        }
+        validate()
     }
 
     /// The exclusion rules of the application.

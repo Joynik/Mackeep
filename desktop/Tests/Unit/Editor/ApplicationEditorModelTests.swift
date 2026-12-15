@@ -51,6 +51,61 @@ final class ApplicationEditorModelTests: XCTestCase {
         )
     }
 
+    func testNestedSQLiteSizeIsCountedOnce() throws {
+        let file = directory.appendingPathComponent("nested.db")
+        try Data("SQLite".utf8).write(to: file)
+        let parentSize = ApplicationsModel.size(of: directory)
+        XCTAssertGreaterThan(parentSize, 0)
+        XCTAssertEqual(ApplicationsModel.combinedSize(of: [file, directory]), parentSize)
+    }
+
+    func testSQLiteDetection() throws {
+        var settings = SQLiteSettings()
+        let url = directory.appendingPathComponent("store.DB")
+        XCTAssertTrue(EditorPath.isSQLiteCandidate(url, extensions: settings.activeExtensions))
+        try Data("plain".utf8).write(to: url)
+        let folder = directory.appendingPathComponent("folder.db")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data().write(to: folder.appendingPathComponent("custom.xyz"))
+        try Data().write(to: folder.appendingPathComponent("store.db-wal"))
+        try FileManager.default.createSymbolicLink(
+            at: folder.appendingPathComponent("link.db"),
+            withDestinationURL: url)
+        XCTAssertEqual(
+            EditorPath.databases(in: directory, extensions: settings.activeExtensions), ["store.DB"]
+        )
+        settings.extensions = " .XYZ, xyz, DB "
+        settings.normalize()
+        XCTAssertEqual(settings.extensions, "xyz, db")
+        XCTAssertEqual(
+            EditorPath.databases(in: directory, extensions: settings.activeExtensions),
+            ["folder.db/custom.xyz", "store.DB"])
+        settings.enabled = false
+        XCTAssertTrue(settings.activeExtensions.isEmpty)
+        let config = try MainConfig.createIfNeeded(
+            at: directory.appendingPathComponent("settings.cfg"))
+        config.setSQLite(settings)
+        try config.save()
+        let saved = try MainConfig.load(from: config.url)
+        XCTAssertEqual(SQLiteSettings(document: saved.document), settings)
+    }
+
+    func testSQLitePathsRoundTrip() throws {
+        let (editor, _) = try makeEditor()
+        editor.addPath("store.db", isXDG: false)
+        editor.addPath("data.sqlite", isXDG: true)
+        XCTAssertFalse(editor.paths[2].usesSQLite)
+        editor.paths[2].usesSQLite = true
+        editor.xdgPaths[0].usesSQLite = true
+        let (loaded, _) = try makeEditor(editor.text)
+        XCTAssertTrue(loaded.paths[2].usesSQLite)
+        XCTAssertTrue(loaded.xdgPaths[0].usesSQLite)
+        loaded.paths[2].usesSQLite = false
+        XCTAssertFalse(loaded.paths[2].usesSQLite)
+        loaded.removePath(loaded.xdgPaths[0])
+        XCTAssertTrue(loaded.xdgPaths.isEmpty)
+    }
+
     func testTheConfigIsRead() throws {
         let (editor, _) = try makeEditor()
 

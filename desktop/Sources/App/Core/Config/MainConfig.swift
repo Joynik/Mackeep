@@ -88,6 +88,17 @@ final class MainConfig {
         valueUpdates["security", default: [:]]["allow_external_paths"] = value
     }
 
+    func setSQLite(_ settings: SQLiteSettings) {
+        let values = [
+            "enabled": settings.enabled ? "true" : "false",
+            "extensions": settings.extensions
+        ]
+        for (key, value) in values {
+            document.setValue(value, forKey: key, inSection: "sqlite")
+            valueUpdates["sqlite", default: [:]][key] = value
+        }
+    }
+
     /// Enable projects without removing their definitions or snapshots.
     func setProjectsEnabled(_ enabled: Bool) {
         let value = enabled ? "true" : "false"
@@ -183,5 +194,41 @@ final class MainConfig {
         document = latest
         listUpdates.removeAll()
         valueUpdates.removeAll()
+    }
+}
+
+struct SQLiteSettings: Equatable {
+    static let defaults = "db, sqlite, sqlite3, db3, s3db"
+    var enabled = true
+    var extensions = defaults
+
+    init(document: INIDocument? = nil) {
+        guard let document else { return }
+        let value = document.value(forKey: "enabled", inSection: "sqlite") ?? "true"
+        enabled = ["true", "yes", "on", "1"].contains(value.lowercased())
+        extensions = document.value(forKey: "extensions", inSection: "sqlite") ?? Self.defaults
+        normalize()
+    }
+
+    private var names: [String] {
+        var seen = Set<String>()
+        return extensions.split(separator: ",").compactMap { item in
+            let name = item.trimmingCharacters(in: .whitespacesAndNewlines)
+                .trimmingCharacters(in: CharacterSet(charactersIn: ".")).lowercased()
+            guard !name.isEmpty,
+                name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }),
+                seen.insert(name).inserted
+            else { return nil }
+            return name
+        }
+    }
+
+    var activeExtensions: Set<String> {
+        enabled ? Set(names) : []
+    }
+
+    mutating func normalize() {
+        let values = names
+        extensions = values.isEmpty ? Self.defaults : values.joined(separator: ", ")
     }
 }

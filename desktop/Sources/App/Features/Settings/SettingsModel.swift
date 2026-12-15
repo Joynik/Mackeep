@@ -17,6 +17,7 @@ final class SettingsModel {
     var allowExternalPaths: Bool = false
 
     var projectsEnabled = false
+    var sqlite = SQLiteSettings()
 
     /// Whether the CLI understands the external path setting.
     private(set) var supportsExternalPaths: Bool = false
@@ -208,6 +209,7 @@ final class SettingsModel {
         let allowExternalPaths: Bool
         let globalExclude: [String]
         let projectsEnabled: Bool
+        let sqlite: SQLiteSettings
     }
 
     /// Read the configuration of Mackeep.
@@ -284,6 +286,7 @@ final class SettingsModel {
         }
         if let document: INIDocument = result.document {
             mainConfig = MainConfig(url: url, document: document)
+            sqlite = SQLiteSettings(document: document)
         }
         savedValues = currentValues
     }
@@ -298,6 +301,8 @@ final class SettingsModel {
             directory: directory
         )
         mainConfig.setProjectsEnabled(projectsEnabled)
+        sqlite.normalize()
+        if sqlite != savedValues?.sqlite { mainConfig.setSQLite(sqlite) }
         mainConfig.setGlobalExclude(globalExclude)
         if supportsExternalPaths {
             mainConfig.setAllowExternalPaths(allowExternalPaths)
@@ -316,6 +321,7 @@ final class SettingsModel {
                 allowExternalPaths = savedValues.allowExternalPaths
                 globalExclude = savedValues.globalExclude
                 projectsEnabled = savedValues.projectsEnabled
+                sqlite = savedValues.sqlite
             }
             presentedError = AppError(
                 title: L10n.string("error.save.title"),
@@ -328,7 +334,7 @@ final class SettingsModel {
         SavedValues(
             engine: engine, storagePath: storagePath, directory: directory,
             allowExternalPaths: allowExternalPaths, globalExclude: globalExclude,
-            projectsEnabled: projectsEnabled)
+            projectsEnabled: projectsEnabled, sqlite: sqlite)
     }
 
     /// Add a global exclusion rule.

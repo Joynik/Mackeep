@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterator
 from functools import partial
 from typing import Any
 
-from . import utils
+from . import sqlite_backup, utils
 from .backupstate import BackupState
 from .config import ConfigError
 from .excludes import Matcher, Pattern
@@ -48,6 +48,8 @@ class ApplicationProfile:
 
         self.mackeep: Mackeep = mackeep
         self.files: list[str] = sorted(files)
+        self.sqlite_files: set[str] = set()
+        self._sidecars: set[str] = set()
         self.dry_run: bool = dry_run
         self.verbose: bool = verbose
 
@@ -140,6 +142,43 @@ class ApplicationProfile:
             allow_external=self.mackeep.config.allow_external_paths is True,
         )
 
+    def set_sqlite_files(self, paths: set[str]) -> None:
+        """Handle databases inside selected directories once, without journal files."""
+        if not paths:
+            return
+        self.sqlite_files = {os.path.normpath(path) for path in paths}
+        self._sidecars = {
+            path + suffix for path in self.sqlite_files for suffix in sqlite_backup.SUFFIXES
+        }
+        if self.sqlite_files & self._sidecars:
+            raise ConfigError("A SQLite journal cannot be selected as a database")
+        self.files = [path for path in self.files if os.path.normpath(path) not in self._sidecars]
+
+    def _check_databases(self, action: str) -> None:
+        for entry in self.sqlite_files:
+            if action.startswith("link"):
+                raise ConfigError(f"SQLite snapshots do not support linking: {entry}")
+            local, backup = self.get_filepaths(entry)
+            for path in (local, backup):
+                for candidate in [path, *(path + suffix for suffix in sqlite_backup.SUFFIXES)]:
+                    if os.path.lexists(candidate) and (
+                        os.path.islink(candidate) or not os.path.isfile(candidate)
+                    ):
+                        raise ConfigError(f"Expected a regular SQLite file: {candidate}")
+            if self.is_excluded(entry):
+                continue
+            if action == "copy_files_from_mackeep_folder":
+                if not os.path.exists(backup) and os.path.exists(local):
+                    raise ConfigError(f"Missing SQLite snapshot: {backup}")
+            elif not os.path.exists(local) and os.path.exists(backup):
+                raise ConfigError(f"Missing SQLite database: {local}")
+
+    def _copy_file(self, source: str, target: str, entry: str, *, nested: bool) -> None:
+        if self.sqlite_files and os.path.normpath(entry) in self.sqlite_files:
+            sqlite_backup.snapshot(source, target, restoring=self._restoring)
+        else:
+            utils.copy(source, target, preserve_link=nested)
+
     def preflight(self, action: str) -> None:
         """Check every entry before any application changes its data."""
         for filename in self.files:
@@ -168,6 +207,8 @@ class ApplicationProfile:
                 os.path.realpath(root),
             ):
                 raise ValueError(f"Backup destination parent escapes storage: {backup}")
+
+        self._check_databases(action)
 
     def _xdg_relative(self, home_relative: str) -> str | None:
         """
@@ -360,6 +401,8 @@ class ApplicationProfile:
         for name in sorted(os.listdir(src)):
             path: str = os.path.join(src, name)
             relative_path: str = f"{relative}/{name}" if relative else name
+            if self._sidecars and os.path.normpath(relative_path) in self._sidecars:
+                continue
             is_dir: bool = os.path.isdir(path)
 
             yield path, relative_path, is_dir
@@ -406,6 +449,8 @@ class ApplicationProfile:
         for name in sorted(os.listdir(src)):
             path: str = os.path.join(src, name)
             relative_path: str = f"{relative}/{name}" if relative else name
+            if self._sidecars and os.path.normpath(relative_path) in self._sidecars:
+                continue
             is_dir: bool = os.path.isdir(path)
             destination: str = os.path.join(dst, name)
 
@@ -422,8 +467,8 @@ class ApplicationProfile:
                 copied += self._copy_tree(path, destination, relative_path)
                 continue
 
-            utils.copy(path, destination, preserve_link=True)
-            size: int = self._file_size(path)
+            self._copy_file(path, destination, relative_path, nested=True)
+            size: int = self._file_size(destination)
             copied += size
             self._report("copy", src=path, dst=destination, size_bytes=size)
 
@@ -458,6 +503,8 @@ class ApplicationProfile:
         for name in sorted(os.listdir(src)):
             path: str = os.path.join(src, name)
             relative_path: str = f"{relative}/{name}" if relative else name
+            if self._sidecars and os.path.normpath(relative_path) in self._sidecars:
+                continue
             is_dir: bool = os.path.isdir(path)
 
             reason: dict[str, str] | None = self.exclusion_reason(
@@ -514,6 +561,8 @@ class ApplicationProfile:
         for name in sorted(os.listdir(src)):
             path: str = os.path.join(src, name)
             relative_path: str = f"{relative}/{name}" if relative else name
+            if self._sidecars and os.path.normpath(relative_path) in self._sidecars:
+                continue
             destination: str = os.path.join(dst, name)
             is_dir: bool = os.path.isdir(path)
 
@@ -710,6 +759,12 @@ class ApplicationProfile:
             old = os.path.join(existing, name)
             new = os.path.join(staged, name)
             entry = f"{relative}/{name}"
+            if self._sidecars and os.path.normpath(entry) in self._sidecars:
+                # An excluded local database and its journals must stay together.
+                database = entry.rsplit("-", 1)[0]
+                if self.is_excluded(database) and not os.path.lexists(new):
+                    utils.copy(old, new, preserve_link=True, private=False)
+                continue
             if self.is_excluded(entry, os.path.isdir(old)):
                 if not os.path.lexists(new):
                     utils.copy(old, new, preserve_link=True, private=False)
@@ -731,12 +786,12 @@ class ApplicationProfile:
             if self._restoring:
                 self._preserve_local_exclusions(destination, staged, relative)
         else:
-            utils.copy(source, staged)
+            self._copy_file(source, staged, relative, nested=False)
             self._report(
                 "copy",
                 src=source,
                 dst=destination,
-                size_bytes=os.path.getsize(source),
+                size_bytes=os.path.getsize(staged),
             )
 
         if self._restoring:
@@ -848,6 +903,15 @@ class ApplicationProfile:
                 state.record_modes(source, staged, destination)
                 state.preserve_shared(self.app_name, destination, staged)
 
+        if self.sqlite_files and os.path.normpath(filename) in self.sqlite_files:
+            for suffix in sqlite_backup.SUFFIXES:
+                journal = destination + suffix
+                if os.path.lexists(journal):
+                    if state and state.relative(journal) in state.others(self.app_name):
+                        raise ConfigError(f"Another application owns SQLite journal: {journal}")
+                    transaction.prepare(journal, None)
+                    if state:
+                        changed_roots.append(journal)
         transaction.prepare(destination, build)
         changed_roots.append(backup)
 
@@ -936,6 +1000,11 @@ class ApplicationProfile:
             if state:
                 self._prepare_cleanup(state, transaction, owned, changed_roots)
             if not self.dry_run:
+                if self._restoring:
+                    for entry in self.sqlite_files:
+                        local, backup = self.get_filepaths(entry)
+                        if any(inside(backup, root) for root in changed_roots):
+                            sqlite_backup.check_closed(local)
                 transaction.commit()
                 events = self._pending_events or []
                 self._pending_events = None
@@ -985,6 +1054,8 @@ class ApplicationProfile:
         for name in os.listdir(source):
             path = os.path.join(source, name)
             entry = f"{relative}/{name}"
+            if self._sidecars and os.path.normpath(entry) in self._sidecars:
+                continue
             if self.is_excluded(entry, os.path.isdir(path)):
                 continue
             entries.update(

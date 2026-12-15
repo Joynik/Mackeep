@@ -8,6 +8,38 @@ struct EditorPath: Identifiable, Equatable {
     /// Whether the path is an XDG one.
     var isXDG: Bool = false
 
+    var usesSQLite = false
+
+    nonisolated static func isSQLiteCandidate(_ url: URL, extensions: Set<String>) -> Bool {
+        guard extensions.contains(url.pathExtension.lowercased()) else { return false }
+        let type =
+            (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type]
+            as? FileAttributeType
+        return type == nil || type == .typeRegular
+    }
+
+    /// Discover potential databases without opening files or traversing symbolic links.
+    nonisolated static func databases(in root: URL, extensions: Set<String>) -> [String] {
+        let manager = FileManager.default
+        guard !extensions.isEmpty,
+            (try? manager.attributesOfItem(atPath: root.path))?[.type] as? FileAttributeType
+                == .typeDirectory,
+            let files = manager.enumerator(atPath: root.path)
+        else { return [] }
+        var result: [String] = []
+        for case let name as String in files {
+            if Task.isCancelled { return [] }
+            guard extensions.contains((name as NSString).pathExtension.lowercased()) else {
+                continue
+            }
+            let file = root.appendingPathComponent(name, isDirectory: false)
+            if isSQLiteCandidate(file, extensions: extensions) {
+                result.append(name)
+            }
+        }
+        return result.sorted()
+    }
+
     /// Projects supply their own root; applications keep HOME/XDG resolution.
     var projectRoot: URL?
 
