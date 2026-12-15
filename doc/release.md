@@ -76,3 +76,13 @@ make -C desktop package XCODEBUILD_FLAGS="CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=M
 
 This builds Release and writes the image into `dist/`; it does not publish it. See the
 [desktop guide](../desktop/README.md) for signing and tests.
+
+## Retry only the Homebrew update
+
+Run this from the Mackeep repository with the latest published version tag.
+
+```bash
+gh workflow run homebrew.yaml --ref master -f release_tag=0.29.0
+```
+
+This uses the workflow on master and skips builds and release publication.

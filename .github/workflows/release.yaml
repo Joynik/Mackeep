@@ -224,94 +224,9 @@ jobs:
             dist/Mackeep-*.dmg
 
   homebrew:
-    name: Update Homebrew formula and cask
     needs: release
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    concurrency:
-      group: mackeep-homebrew-tap
-    steps:
-      - name: Require the tap deploy key
-        env:
-          TAP_SSH_KEY: ${{ secrets.HOMEBREW_TAP_SSH_KEY }}
-        run: |
-          if [[ -z "$TAP_SSH_KEY" ]]; then
-            echo "::error::Set HOMEBREW_TAP_SSH_KEY to a Mackeep deploy key with write access to Joynik/homebrew-tap."
-            exit 1
-          fi
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: Joynik/homebrew-tap
-          ref: main
-          ssh-key: ${{ secrets.HOMEBREW_TAP_SSH_KEY }}
-
-      - name: Update and push Mackeep packages
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          release="$RUNNER_TEMP/mackeep-release.json"
-          gh api "repos/$GH_REPO/releases/latest" > "$release"
-          latest_tag="$(jq -er '.tag_name' "$release")"
-          if [[ "$latest_tag" != "$RELEASE_TAG" ]]; then
-            echo "Skipping $RELEASE_TAG because it is no longer the latest release."
-            exit 0
-          fi
-
-          ruby -rjson - "$release" Formula/mackeep-cli.rb Casks/mackeep.rb <<'RUBY'
-          release_file, formula_file, cask_file = ARGV
-          release = JSON.parse(File.read(release_file))
-          version = release.fetch("tag_name")
-          abort "Invalid release tag: #{version}" unless version.match?(/\A\d+\.\d+\.\d+\z/)
-
-          assets = release.fetch("assets").select { |asset| asset["state"] == "uploaded" }
-          targets = %w[macos-arm64 linux-arm64 linux-x86_64]
-          names = targets.map { |target| "mackeep-cli-#{version}-#{target}.tar.gz" }
-          desktop_name = "Mackeep-#{version}-macos-arm64.dmg"
-          checksums = (names + [desktop_name]).to_h do |name|
-            asset = assets.find { |entry| entry["name"] == name }
-            checksum = asset && asset["digest"].to_s[/\Asha256:([0-9a-f]{64})\z/, 1]
-            abort "Missing SHA-256 digest for #{name}" unless checksum
-            [name, checksum]
-          end
-
-          formula = File.read(formula_file)
-          cask = File.read(cask_file)
-          { formula_file => formula, cask_file => cask }.each do |path, contents|
-            abort "Expected one version in #{path}" unless
-              contents.scan(/^  version "\d+\.\d+\.\d+"$/).length == 1
-            contents.sub!(/^  version "\d+\.\d+\.\d+"$/, %(  version "#{version}"))
-          end
-
-          targets.zip(names).each do |target, name|
-            archive = /https:\/\/github\.com\/Joynik\/mackeep\/releases\/download\/\d+\.\d+\.\d+\/mackeep-cli-\d+\.\d+\.\d+-#{Regexp.escape(target)}\.tar\.gz("\n[ \t]+sha256 ")[0-9a-f]{64}"/
-            abort "Expected one URL and checksum for #{target} in #{formula_file}" unless
-              formula.scan(archive).length == 1
-            formula.sub!(archive) do
-              "https://github.com/Joynik/mackeep/releases/download/#{version}/#{name}#{Regexp.last_match(1)}#{checksums.fetch(name)}\""
-            end
-          end
-
-          abort "Expected one checksum in #{cask_file}" unless
-            cask.scan(/^  sha256 "[0-9a-f]{64}"$/).length == 1
-          cask.sub!(/^  sha256 "[0-9a-f]{64}"$/, %(  sha256 "#{checksums.fetch(desktop_name)}"))
-
-          File.write(formula_file, formula)
-          File.write(cask_file, cask)
-          RUBY
-
-          ruby -c Formula/mackeep-cli.rb
-          ruby -c Casks/mackeep.rb
-          git add Formula/mackeep-cli.rb Casks/mackeep.rb
-          git diff --cached --check
-          if git diff --cached --quiet; then
-            echo "The tap already contains this release."
-            exit 0
-          fi
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -m "chore(mackeep): update to $RELEASE_TAG"
-          git pull --rebase origin main
-          git push origin HEAD:main
+    uses: ./.github/workflows/homebrew.yaml
+    with:
+      release_tag: ${{ github.ref_name }}
+    secrets:
+      HOMEBREW_TAP_SSH_KEY: ${{ secrets.HOMEBREW_TAP_SSH_KEY }}
