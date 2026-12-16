@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+## 0.30.0 — 2026-12-16
+
+### Added
+
+- Mackeep Desktop now installs and updates its own matching CLI. The standalone CLI remains
+  available for macOS and Linux.
+- Choose from four light and four dark palettes. Drag the divider to resize the list and details.
+
+### Changed
+
+- Refreshed the Desktop icon, navigation, editors, backup history, and settings. The application
+  list shows which entries come from the library. Select an entry to see its size.
+- The first project edit moves the default definitions from `~/.mackeep.cfg.projects.json` to
+  `~/.mackeep-project.json` and keeps the previous contents in `~/.mackeep-project.json.bak`. If
+  both configuration files exist, reconcile them before editing.
+
+### Fixed
+
+- Improved detection of Dropbox and Google Drive folders on macOS. Mackeep asks you to choose a
+  folder when it finds multiple accounts.
+- Reduced delays when opening Projects and corrected Homebrew release asset URLs.
+
 ## 0.29.0 — 2026-12-15
 
 ### Added
