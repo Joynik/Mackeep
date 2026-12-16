@@ -12,7 +12,7 @@ struct MackeepDesktopApp: App {
             RootView()
                 .environment(environment)
                 .environment(\.locale, environment.language.resolvedLocale)
-                .preferredColorScheme(environment.appearance.colorScheme)
+                .workspaceAppearance(environment)
                 .onAppear { delegate.backup = environment.backup }
                 .onReceive(
                     NotificationCenter.default.publisher(
@@ -28,6 +28,16 @@ struct MackeepDesktopApp: App {
         .defaultSize(width: 1100, height: 720)
         .windowResizability(.contentMinSize)
         .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button(L10n.string("app.about")) {
+                    let settings = environment.settings
+                    let cli = settings.mackeepVersion.isEmpty ? "—" : settings.mackeepVersion
+                    NSApp.orderFrontStandardAboutPanel(options: [
+                        .applicationVersion: "Desktop " + settings.desktopVersion,
+                        .version: "CLI " + cli
+                    ])
+                }
+            }
             CommandGroup(replacing: .newItem) {}
         }
 
@@ -41,7 +51,7 @@ struct MackeepDesktopApp: App {
             }
             .environment(environment)
             .environment(\.locale, environment.language.resolvedLocale)
-            .preferredColorScheme(environment.appearance.colorScheme)
+            .workspaceAppearance(environment)
         }
         .defaultSize(width: 820, height: 600)
         .windowResizability(.contentMinSize)
@@ -54,6 +64,8 @@ struct MackeepDesktopApp: App {
             } else if let appName: String {
                 if let model = environment.editor(for: appName) {
                     ApplicationEditorView(model: model)
+                        .environment(\.locale, environment.language.resolvedLocale)
+                        .workspaceAppearance(environment)
                         .environment(environment)
                 }
             }

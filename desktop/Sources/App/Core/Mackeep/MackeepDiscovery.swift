@@ -1,53 +1,66 @@
 import Foundation
 
-/// The finder of the command line tool of Mackeep.
 enum MackeepDiscovery {
-    /// The names of the binary.
-    static let binaryNames: [String] = ["mackeep-cli", "mackeep"]
+    static let directories = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]
+    static let bundledPath = Bundle.main.bundleURL
+        .appendingPathComponent("Contents/Resources/mackeep-cli/mackeep-cli").path
 
-    /// The directories where the binary is looked for.
-    static let directories: [String] = [
-        "/opt/homebrew/bin",
-        "/usr/local/bin",
-        "/usr/bin",
-        "/bin"
-    ]
+    /// Only development builds can use an external tool.
+    static func find() -> String? {
+        #if DEBUG
+            return find(bundled: bundledPath, fallback: directories)
+        #else
+            return find(bundled: bundledPath)
+        #endif
+    }
 
-    /// Find the binary of Mackeep.
-    ///
-    /// - Parameters:
-    ///   - manualPath: The path of the binary, when the user set one.
-    ///   - fileManager: The file manager.
-    /// - Returns: The path of the binary, nil when it is not found.
-    static func find(
-        manualPath: String? = nil,
-        fileManager: FileManager = .default
-    ) -> String? {
-        if let manualPath, !manualPath.isEmpty {
-            if isExecutable(manualPath, fileManager: fileManager) { return manualPath }
-        }
-
-        for directory in directories {
-            for name in binaryNames {
-                let path: String = directory + "/" + name
-                if isExecutable(path, fileManager: fileManager) { return path }
+    static func find(bundled: String, fallback: [String] = []) -> String? {
+        if isExecutable(bundled) { return bundled }
+        for directory in fallback {
+            for name in ["mackeep-cli", "mackeep"] {
+                let path = directory + "/" + name
+                if isExecutable(path) { return path }
             }
         }
         return nil
     }
 
-    /// Whether a path is an executable file.
-    ///
-    /// - Parameters:
-    ///   - path: The path of the file.
-    ///   - fileManager: The file manager.
-    /// - Returns: True when the file can be run.
     static func isExecutable(_ path: String, fileManager: FileManager = .default) -> Bool {
         var isDirectory: ObjCBool = false
         guard fileManager.fileExists(atPath: path, isDirectory: &isDirectory) else {
             return false
         }
-        guard !isDirectory.boolValue else { return false }
-        return fileManager.isExecutableFile(atPath: path)
+        return !isDirectory.boolValue && fileManager.isExecutableFile(atPath: path)
+    }
+}
+
+struct TerminalLink {
+    let source: URL
+    let directories: [URL]
+
+    static var current: TerminalLink {
+        let userBin = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".local/bin")
+        return TerminalLink(
+            source: URL(fileURLWithPath: MackeepDiscovery.bundledPath),
+            directories: [userBin] + MackeepDiscovery.directories.map { URL(fileURLWithPath: $0) })
+    }
+
+    var existing: URL? {
+        directories.map { $0.appendingPathComponent("mackeep-cli") }.first {
+            FileManager.default.fileExists(atPath: $0.path)
+                || (try? FileManager.default.destinationOfSymbolicLink(atPath: $0.path)) != nil
+        }
+    }
+
+    func install() throws -> URL {
+        guard let bin = directories.first, MackeepDiscovery.isExecutable(source.path) else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        if let existing { return existing }
+        let link = bin.appendingPathComponent("mackeep-cli")
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: source)
+        return link
     }
 }

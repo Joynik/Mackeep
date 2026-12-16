@@ -61,10 +61,10 @@ class Mackeep:
                 f"Unable to find the storage folder: {self._config.path}",
             )
 
-    def check_for_usable_backup_env(self) -> None:
+    def check_for_usable_backup_env(self, *, create_folder: bool = False) -> None:
         """Check if the current env can be used to back up files."""
         self.check_for_usable_environment()
-        self.create_mackeep_home()
+        self.create_mackeep_home(create_folder=create_folder)
 
     def check_for_usable_restore_env(self) -> None:
         """Check if the current env can be used to restore files."""
@@ -77,17 +77,17 @@ class Mackeep:
                 " storage directory synced first.",
             )
 
-    def create_mackeep_home(self) -> None:
+    def create_mackeep_home(self, *, create_folder: bool = False) -> None:
         """If the Mackeep home folder does not exist, create it."""
         if not os.path.isdir(self.mackeep_folder):
-            if utils.confirm(
+            if create_folder or utils.confirm(
                 "Mackeep needs a directory to store your"
                 " configuration files\n"
                 f"Do you want to create it now? <{self.mackeep_folder}>",
             ):
                 os.makedirs(self.mackeep_folder, mode=0o700)
             else:
-                utils.error("Mackeep can't do anything without a home =(")
+                utils.error(f"Backup folder creation declined: {self.mackeep_folder}")
 
     def get_apps_to_backup(
         self,

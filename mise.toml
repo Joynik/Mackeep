@@ -179,15 +179,6 @@ mise run --quiet _swift build Debug
 '''
 # kitflow:end task.build
 
-# kitflow:begin task.build-release
-[tasks."build-release"]
-description = "Build selected native components for release"
-run = '''
-set -eu
-mise run --quiet _swift build Release
-'''
-# kitflow:end task.build-release
-
 [tasks."_swift"]
 description = "Run the configured SwiftPM or Xcode backend"
 usage = "arg \"<action>\"; arg \"<configuration>\""
@@ -242,6 +233,14 @@ find src/mackeep/applications -type f -name '*.cfg' \
 '''
 
 # Project tasks are kept outside KitFlow-managed blocks.
+[tasks."build-release"]
+description = "Build Mackeep Desktop with its matching standalone CLI"
+run = '''
+set -eu
+make -C "$PROJECT_ROOT" binary
+mise run --quiet _swift build Release
+'''
+
 [tasks.coverage]
 description = "Run Python tests with terminal, HTML and XML coverage reports"
 dir = "{{ env.PROJECT_ROOT }}"

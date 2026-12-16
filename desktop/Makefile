@@ -37,6 +37,11 @@ build: project
 ## XCODEBUILD_FLAGS="CODE_SIGN_IDENTITY=-" signs the application ad-hoc,
 ## when no certificate of the developer is there.
 release: project
+ifndef MACKEEP_PREBUILT_CLI
+	$(MAKE) -C .. binary
+endif
+	@test "$$(../dist-bin/mackeep-cli/mackeep-cli --version)" = "Mackeep $(VERSION)" || \
+		{ echo "Embedded CLI version must match Desktop $(VERSION)" >&2; exit 1; }
 	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -configuration Release \
 		-destination $(DESTINATION) -derivedDataPath $(DERIVED_DATA) \
 		$(XCODEBUILD_FLAGS) build

@@ -9,7 +9,7 @@ struct ProjectEditorView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Form {
+            WorkspaceForm {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
                         FieldInfoLabel(
@@ -64,7 +64,6 @@ struct ProjectEditorView: View {
                         description: L10n.string("projects.paths.help"))
                 }
             }
-            .formStyle(.grouped)
             Divider()
             HStack(spacing: 12) {
                 Spacer(minLength: 12)
@@ -72,12 +71,14 @@ struct ProjectEditorView: View {
                 Button(L10n.string("editor.save")) {
                     Task { if await model.save(project) { dismiss() } }
                 }
+                .buttonStyle(WorkspaceButton(primary: true))
                 .keyboardShortcut("s", modifiers: .command)
                 .disabled(!model.canSave(project) || model.isWorking)
             }
             .padding(12)
         }
         .frame(minWidth: 720, minHeight: 520)
+        .workspaceCanvas()
         .navigationTitle(L10n.string("projects.editor.title"))
         .appControlSize()
         .disabled(model.isWorking)

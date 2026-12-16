@@ -269,7 +269,7 @@ def test_force_no_prevents_post_cleanup(home):
 
 
 def test_missing_project_settings_keeps_its_own_backup_copy(home):
-    backup = setup(home, files=".mackeep.cfg.projects.json")
+    backup = setup(home, files=".mackeep-project.json")
     store = ProjectStore(str(home / ".mackeep.cfg"))
     store.update({"name": "Example", "root": str(home), "files": []})
     assert run("--force", "backup") == 0

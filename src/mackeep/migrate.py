@@ -9,14 +9,11 @@ import configparser
 import os
 import shutil
 
+from .appsdb import ApplicationsDatabase
 from .config import Config, ConfigError
 from .constants import (
-    CUSTOM_APPS_DIR,
-    CUSTOM_APPS_DIR_XDG,
     LEGACY_BACKUP_PATH,
     LEGACY_CONFIG_FILE,
-    LEGACY_CUSTOM_APPS_DIR,
-    LEGACY_CUSTOM_APPS_DIR_XDG,
     MACKEEP_CONFIG_FILE,
 )
 
@@ -45,30 +42,6 @@ def _config_files() -> list[tuple[str, str]]:
         (
             os.path.join(xdg_config_home, "mackup", LEGACY_CONFIG_FILE.lstrip(".")),
             os.path.join(xdg_config_home, "mackeep", MACKEEP_CONFIG_FILE.lstrip(".")),
-        ),
-    ]
-
-
-def _apps_dirs() -> list[tuple[str, str]]:
-    """
-    Get the legacy application config directories and their new location.
-
-    Returns:
-        list of (str, str): The legacy path and the new path.
-    """
-    home: str = os.path.expanduser("~")
-    xdg_config_home: str = os.environ.get(
-        "XDG_CONFIG_HOME",
-        os.path.join(home, ".config"),
-    )
-    return [
-        (
-            os.path.join(home, LEGACY_CUSTOM_APPS_DIR),
-            os.path.join(home, CUSTOM_APPS_DIR),
-        ),
-        (
-            os.path.join(xdg_config_home, LEGACY_CUSTOM_APPS_DIR_XDG),
-            os.path.join(xdg_config_home, CUSTOM_APPS_DIR_XDG),
         ),
     ]
 
@@ -108,7 +81,7 @@ def plan() -> list[dict[str, str]]:
         # Only the first legacy config file is migrated.
         break
 
-    for legacy_dir, new_dir in _apps_dirs():
+    for legacy_dir, new_dir in ApplicationsDatabase.get_legacy_custom_apps_dirs_pairs():
         if not os.path.isdir(legacy_dir):
             continue
         for filename in sorted(os.listdir(legacy_dir)):

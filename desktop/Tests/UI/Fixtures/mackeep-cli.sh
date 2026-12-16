@@ -1,18 +1,25 @@
 #!/bin/sh
 # Disposable HOME is supplied by the UI test, never the user's HOME.
 set -eu
+# The fixture lives inside the UI test runner next to the Desktop product.
+products=$(dirname "$0")
+while [ "$products" != "/" ] && [ ! -f "$products/Mackeep.app/Contents/Info.plist" ]; do
+    products=$(dirname "$products")
+done
+[ "$products" != "/" ] || exit 64
+version=$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$products/Mackeep.app/Contents/Info.plist")
 mkdir -p "$HOME/.mackeep"
 if [ ! -f "$HOME/.mackeep.cfg" ]; then
     printf '[storage]\nengine = unconfigured\n[applications_to_sync]\n' > "$HOME/.mackeep.cfg"
 fi
 if [ "$#" -eq 1 ] && [ "$1" = "--version" ]; then
-    printf 'Mackeep test\n'
+    printf 'Mackeep %s\n' "$version"
     exit 0
 fi
 [ "$#" -eq 2 ] && [ "$1" = "--json" ] || exit 64
 case "$2" in
     config)
-        printf '{"schema_version":4,"version":"test","config_file":"%s/.mackeep.cfg","custom_apps_dir":"%s/.mackeep","custom_apps_dirs":[],"apps_to_sync":[],"apps_to_ignore":[],"global_exclude":[],"storage":{"engine":"unconfigured","path":"","directory":"Mackeep","resolved_backup_dir":"","exists":false}}\n' "$HOME" "$HOME"
+        printf '{"schema_version":4,"version":"%s","config_file":"%s/.mackeep.cfg","custom_apps_dir":"%s/.mackeep","custom_apps_dirs":[],"apps_to_sync":[],"apps_to_ignore":[],"global_exclude":[],"storage":{"engine":"unconfigured","path":"","directory":"Mackeep","resolved_backup_dir":"","exists":false}}\n' "$version" "$HOME" "$HOME"
         ;;
     list)
         if [ -f "$HOME/.mackeep/new-app.cfg" ]; then

@@ -6,6 +6,7 @@ import SwiftUI
 /// adds it to the exclusion rules. A mask can be written by hand, and the
 /// files it matches are shown.
 struct ExclusionsEditorView: View {
+    @Environment(\.workspaceTheme) private var theme
     /// The paths of the application.
     let paths: [EditorPath]
 
@@ -30,7 +31,7 @@ struct ExclusionsEditorView: View {
             if paths.isEmpty {
                 Text(L10n.string("editor.exclusions.noPaths"))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.muted)
             } else {
                 ForEach(paths) { path in
                     if path.url.hasDirectoryPath {
@@ -53,6 +54,7 @@ struct ExclusionsEditorView: View {
                     Button(L10n.string("editor.exclusions.mask.add")) {
                         addMask()
                     }
+                    .buttonStyle(WorkspaceButton(primary: true))
                     .disabled(mask.isEmpty)
                 }
             }
@@ -62,20 +64,20 @@ struct ExclusionsEditorView: View {
                 if files.isEmpty {
                     Text(L10n.string("editor.exclusions.mask.none"))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(theme.muted)
                 } else {
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(files.prefix(20), id: \.self) { file in
                             Text(file)
                                 .font(.caption.monospaced())
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(theme.muted)
                         }
                         if files.count > 20 {
                             Text(
                                 L10n.string("editor.exclusions.mask.more", files.count - 20)
                             )
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(theme.muted)
                         }
                     }
                 }
@@ -97,7 +99,7 @@ struct ExclusionsEditorView: View {
                                 Image(systemName: "minus.circle")
                             }
                             .buttonStyle(.plain)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(theme.muted)
                         }
                     }
                 }
@@ -205,12 +207,12 @@ struct ExclusionsEditorView: View {
             .help(reason.map { L10n.string("editor.exclusions.rule", $0) } ?? "")
 
             Image(systemName: child.hasDirectoryPath ? "folder" : "doc")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(theme.muted)
 
             VStack(alignment: .leading) {
                 Text(child.lastPathComponent).font(.callout)
                 if let reason {
-                    Text(reason).font(.caption.monospaced()).foregroundStyle(.secondary)
+                    Text(reason).font(.caption.monospaced()).foregroundStyle(theme.muted)
                 }
             }
 

@@ -123,7 +123,8 @@ final class ApplicationsModel {
     var saveRevision = 0
     var saveError: String?
     var savedSelection: (Set<String>, Set<String>) = ([], [])
-    var sizeTask: Task<Void, Never>?
+    var sizeGeneration = 0
+    private var loadGeneration = 0
 
     /// The editors of the applications, by identifier.
     private var editors: [String: ApplicationEditorModel] = [:]
@@ -174,7 +175,7 @@ final class ApplicationsModel {
     /// The selected application.
     var selectedApplication: MackeepApplication? {
         guard let selection else { return nil }
-        return listedApplications.first { $0.name == selection }
+        return applications.first { $0.name == selection && ($0.isCustom || isListed($0)) }
     }
 
     /// Whether the application is used for the backup.
@@ -203,18 +204,9 @@ final class ApplicationsModel {
     /// - Parameter application: The application.
     /// - Returns: True when one of its paths exists.
     func isInstalled(_ application: MackeepApplication) -> Bool {
-        (application.files + application.xdgFiles).contains { $0.exists }
+        application.files.contains { $0.exists } || application.xdgFiles.contains { $0.exists }
     }
 
-    /// The estimated size of an application, in bytes.
-    ///
-    /// - Parameter application: The application.
-    /// - Returns: The size, zero when it is not known.
-    func size(of application: MackeepApplication) -> Int {
-        sizes[application.name] ?? 0
-    }
-
-    /// Wait until the queued configuration writes finish.
     func waitForPendingSaves() async {
         while true {
             let revision = saveRevision
@@ -341,12 +333,14 @@ final class ApplicationsModel {
     @discardableResult
     func reload() async -> Bool {
         guard let command else { return false }
+        loadGeneration += 1
+        let request = loadGeneration
         await waitForPendingSaves()
         let revision = saveRevision
         let result = await Task.detached(priority: .userInitiated) {
             Self.load(with: command)
         }.value
-        guard revision == saveRevision else { return false }
+        guard revision == saveRevision, request == loadGeneration else { return false }
         apply(result)
         return result.errorMessage == nil
     }

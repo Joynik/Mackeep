@@ -1,29 +1,36 @@
 import Foundation
 
-extension ApplicationsModel {
-    /// Estimate only the selected application, never the entire catalog.
-    func estimateSize(for application: MackeepApplication) {
-        guard sizes[application.name] == nil else { return }
-        sizeTask?.cancel()
-        sizeTask = Task {
-            let worker = Task.detached(priority: .utility) {
-                var urls = Set<URL>()
-                for (paths, isXDG) in [(application.files, false), (application.xdgFiles, true)] {
-                    for path in paths where path.exists {
-                        if Task.isCancelled { return 0 }
-                        urls.insert(
-                            EditorPath.absoluteURL(of: path.path, isXDG: isXDG)
-                                .standardizedFileURL)
-                    }
+/// Serialize directory scans, including those requested during rapid scrolling.
+private actor SizeReader {
+    static let shared = SizeReader()
+
+    func measure(_ app: MackeepApplication) -> Int {
+        var urls = Set<URL>()
+        let home = EditorPath.homeDirectory.standardizedFileURL.path
+        for (paths, xdg) in [(app.files, false), (app.xdgFiles, true)] {
+            for path in paths where path.exists {
+                if Task.isCancelled { return 0 }
+                let url = EditorPath.absoluteURL(of: path.path, isXDG: xdg).standardizedFileURL
+                if url.path != "/" && url.path != home {
+                    urls.insert(url)
                 }
-                return Self.combinedSize(of: urls)
             }
-            let size = await withTaskCancellationHandler {
-                await worker.value
-            } onCancel: {
-                worker.cancel()
-            }
-            if !Task.isCancelled { sizes[application.name] = size }
+        }
+        return ApplicationsModel.combinedSize(of: urls)
+    }
+}
+
+extension ApplicationsModel {
+    func estimateSize(for application: MackeepApplication) async {
+        let generation = sizeGeneration
+        guard sizes[application.name] == nil else { return }
+        if selection != application.name {
+            do { try await Task.sleep(for: .milliseconds(220)) } catch { return }
+        }
+        guard sizes[application.name] == nil, !Task.isCancelled else { return }
+        let bytes = await SizeReader.shared.measure(application)
+        if !Task.isCancelled, generation == sizeGeneration, sizes[application.name] == nil {
+            sizes[application.name] = bytes
         }
     }
 
@@ -50,36 +57,21 @@ extension ApplicationsModel {
     /// - Returns: The size in bytes.
     nonisolated static func size(of url: URL) -> Int {
         let manager: FileManager = .default
-        var isDirectory: ObjCBool = false
-        guard manager.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey, .isSymbolicLinkKey]
+        guard let info = try? url.resourceValues(forKeys: keys), info.isSymbolicLink != true else {
             return 0
         }
-        guard isDirectory.boolValue else {
-            let attributes: [FileAttributeKey: Any] =
-                (try? manager.attributesOfItem(
-                    atPath: url.path
-                )) ?? [:]
-            return (attributes[.size] as? Int) ?? 0
-        }
-
-        var size: Int = 0
-        guard
-            let enumerator: FileManager.DirectoryEnumerator = manager.enumerator(
-                at: url,
-                includingPropertiesForKeys: [.fileSizeKey],
-                options: []
-            )
-        else {
-            return 0
-        }
+        if info.isRegularFile == true { return info.fileSize ?? 0 }
+        guard let enumerator = manager.enumerator(at: url, includingPropertiesForKeys: Array(keys))
+        else { return 0 }
+        var bytes = 0
         for case let file as URL in enumerator {
-            if Task.isCancelled { break }
-            let attributes: [FileAttributeKey: Any] =
-                (try? manager.attributesOfItem(
-                    atPath: file.path
-                )) ?? [:]
-            size += (attributes[.size] as? Int) ?? 0
+            if Task.isCancelled { return 0 }
+            guard let info = try? file.resourceValues(forKeys: keys), info.isRegularFile == true,
+                info.isSymbolicLink != true
+            else { continue }
+            bytes += info.fileSize ?? 0
         }
-        return size
+        return bytes
     }
 }

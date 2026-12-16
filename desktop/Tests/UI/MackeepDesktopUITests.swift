@@ -20,7 +20,21 @@ final class MackeepDesktopUITests: XCTestCase {
         ]
     }
 
-    override func tearDownWithError() throws { instance?.terminate() }
+    override func tearDownWithError() throws {
+        guard let instance, !instance.isTerminated else { return }
+        if NSRunningApplication.runningApplications(
+            withBundleIdentifier: "com.joynik.mackeep.testing"
+        ).map(\.processIdentifier) == [instance.processIdentifier] {
+            application.terminate()
+        } else {
+            instance.terminate()
+        }
+        let stopped = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in instance.isTerminated }, object: instance)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [stopped], timeout: 8), .completed,
+            "Mackeep did not exit. Do not start another instance.")
+    }
 
     private func startTheApplication() throws {
         var products = Bundle(for: Self.self).bundleURL
@@ -32,8 +46,21 @@ final class MackeepDesktopUITests: XCTestCase {
             throw XCTSkip(
                 "Build UI tests with MACKEEP_BUNDLE_IDENTIFIER=com.joynik.mackeep.testing")
         }
+        let running = NSWorkspace.shared.runningApplications.contains {
+            !$0.isTerminated
+                && ($0.executableURL?.lastPathComponent == "Mackeep"
+                    || $0.bundleIdentifier == "com.joynik.mackeep.testing")
+        }
+        guard !running else {
+            throw NSError(
+                domain: "MackeepUITests", code: 1,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Mackeep is already running. Refusing to open a second instance."
+                ])
+        }
         let configuration = NSWorkspace.OpenConfiguration()
-        configuration.createsNewApplicationInstance = true
+        configuration.createsNewApplicationInstance = false
         configuration.arguments = application.launchArguments
         for (key, value) in application.launchEnvironment.sorted(by: { $0.key < $1.key }) {
             configuration.arguments += ["-" + key, value]
@@ -63,13 +90,26 @@ final class MackeepDesktopUITests: XCTestCase {
         XCTAssertTrue(window.waitForExistence(timeout: 30))
     }
 
+    func testResizeBrowser() throws {
+        try startTheApplication()
+        let divider = application.descendants(matching: .any)["workspace.divider"]
+        XCTAssertTrue(divider.waitForExistence(timeout: 20))
+        waitForTheApplication()
+        let before = divider.frame.midX
+        let center = divider.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let distance: CGFloat = before - window.frame.minX > 580 ? -48 : 48
+        center.click(forDuration: 0.2, thenDragTo: center.withOffset(CGVector(dx: distance, dy: 0)))
+        XCTAssertEqual(divider.frame.midX, before + distance, accuracy: 4)
+        divider.doubleClick()
+    }
+
     func testTheLibraryAndTheSettings() throws {
         try startTheApplication()
 
         XCTAssertTrue(window.waitForExistence(timeout: 30))
 
         // The library is opened with the button of the toolbar
-        let button: XCUIElement = window.buttons
+        let button: XCUIElement = application.buttons
             .matching(identifier: "applications.library.button")
             .firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 20))
@@ -91,17 +131,7 @@ final class MackeepDesktopUITests: XCTestCase {
         XCTAssertTrue(library.waitForNonExistence(timeout: 20))
 
         // The settings are in the sidebar
-        let item: XCUIElement = window.staticTexts
-            .matching(
-                NSPredicate(
-                    format: "value == %@ OR label == %@ OR value == %@ OR label == %@",
-                    "Настройки",
-                    "Настройки",
-                    "Settings",
-                    "Settings"
-                )
-            )
-            .firstMatch
+        let item = application.buttons["sidebar.settings"]
         XCTAssertTrue(item.waitForExistence(timeout: 20))
 
         // The click needs the application to be in front
@@ -109,7 +139,7 @@ final class MackeepDesktopUITests: XCTestCase {
         item.click()
 
         // The folder of the applications of the user is shown
-        let folders: XCUIElementQuery = window.staticTexts
+        let folders: XCUIElementQuery = application.staticTexts
             .matching(identifier: "settings.customAppsDir")
         XCTAssertTrue(folders.element(boundBy: 0).waitForExistence(timeout: 20))
 
@@ -121,8 +151,8 @@ final class MackeepDesktopUITests: XCTestCase {
     }
     func testCreatingAnApplicationOpensItsEditor() throws {
         try startTheApplication()
-        let create = window.buttons["applications.create.button"]
-        XCTAssertTrue(create.waitForExistence(timeout: 20))
+        let create = application.buttons["applications.create.button"]
+        XCTAssertTrue(create.waitForExistence(timeout: 8), application.debugDescription)
         waitForTheApplication()
         create.click()
         let identifier = application.textFields["editor.create.identifier"]

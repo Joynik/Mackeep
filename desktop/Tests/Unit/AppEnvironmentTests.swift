@@ -31,6 +31,24 @@ final class AppEnvironmentTests: XCTestCase {
         XCTAssertEqual(next.appearance, .dark)
     }
 
+    func testIndependentPalettePreferences() {
+        let environment = AppEnvironment(defaults: preferences, discover: false)
+        environment.darkPalette = .graphite
+        environment.lightPalette = .sage
+        environment.appearance = .system
+        let next = AppEnvironment(defaults: preferences, discover: false)
+        XCTAssertEqual(next.darkPalette, .graphite)
+        XCTAssertEqual(next.lightPalette, .sage)
+    }
+
+    func testInvalidAndMismatchedPalettesUseDefaults() {
+        preferences.set("unknown", forKey: "darkPalette")
+        preferences.set("dracula", forKey: "lightPalette")
+        let environment = AppEnvironment(defaults: preferences, discover: false)
+        XCTAssertEqual(environment.darkPalette, .midnight)
+        XCTAssertEqual(environment.lightPalette, .snow)
+    }
+
     func testTheAppearanceOfTheSystemIsUsedByDefault() {
         preferences.removeObject(forKey: "appearance")
 

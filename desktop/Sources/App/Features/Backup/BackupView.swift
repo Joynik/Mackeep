@@ -2,8 +2,10 @@ import SwiftUI
 
 /// The backup section: the plan of the runs, the runs and their history.
 struct BackupView: View {
+    @Environment(\.workspaceTheme) private var theme
     /// The model of the section.
     @Bindable var model: BackupModel
+    @Environment(AppEnvironment.self) private var environment
 
     /// Whether the confirmation of the restore is shown.
     @State private var showsRestoreConfirmation = false
@@ -13,8 +15,10 @@ struct BackupView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            actions
-            Divider()
+            if model.displayedCommand != nil {
+                actions.background(theme.panel)
+                Divider()
+            }
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
@@ -23,6 +27,7 @@ struct BackupView: View {
         .appError($model.presentedError)
         // The controls of the window have the same height, so they line up.
         .appControlSize()
+        .buttonStyle(WorkspaceButton())
         .sheet(isPresented: $showsRestoreConfirmation) {
             RestoreConfirmationView(model: model)
         }
@@ -56,7 +61,7 @@ struct BackupView: View {
             previewButton
         }
         if model.isPreview, model.displayedCommand == "backup", model.plan != nil {
-            backupButton.buttonStyle(.borderedProminent)
+            backupButton.buttonStyle(WorkspaceButton(primary: true))
         } else {
             backupButton
         }
@@ -127,21 +132,6 @@ struct BackupView: View {
         }
     }
 
-    /// The empty state of the section.
-    private var empty: some View {
-        ContentUnavailableView {
-            Label {
-                Text(L10n.string("backup.empty.title"))
-            } icon: {
-                Image(systemName: "arrow.triangle.2.circlepath")
-            }
-        } description: {
-            Text(L10n.string("backup.previewHint"))
-        } actions: {
-            previewButton.buttonStyle(.borderedProminent)
-        }
-    }
-
     /// Plans and execution results use the same table, with an explicit operation heading.
     private var report: some View {
         let rows = model.visibleActions
@@ -161,7 +151,7 @@ struct BackupView: View {
                         systemImage: record.succeeded
                             ? "checkmark.circle" : "exclamationmark.triangle"
                     )
-                    .foregroundStyle(record.succeeded ? Color.green : Color.red)
+                    .foregroundStyle(record.succeeded ? theme.success : Color.red)
                 }
                 Spacer()
             }
@@ -170,7 +160,7 @@ struct BackupView: View {
             if let message = model.lastRun?.message {
                 Text(message)
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.muted)
                     .textSelection(.enabled)
                     .padding(.horizontal, 12)
             }
@@ -181,9 +171,8 @@ struct BackupView: View {
                         Text(filter.title).tag(filter)
                     }
                 }
-                .pickerStyle(.menu)
+                .workspacePicker()
                 .frame(width: 160)
-                .labelsHidden()
 
                 if let summary: MackeepSummary = model.summary {
                     Text(
@@ -198,7 +187,7 @@ struct BackupView: View {
                         )
                     )
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.muted)
                 }
 
                 Spacer(minLength: 12)
@@ -218,6 +207,115 @@ struct BackupView: View {
                 showsDestination: model.displayedCommand == "restore",
                 willOverwrite: model.willOverwrite)
         }
+    }
+
+}
+
+extension BackupView {
+    private var empty: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack {
+                        Label(L10n.string("settings.storage.title"), systemImage: "externaldrive")
+                            .foregroundStyle(theme.link).font(.headline)
+                        Spacer()
+                        utilityButtons
+                    }
+                    Text(environment.settings.backupDirectory)
+                        .font(.title3.weight(.semibold)).textSelection(.enabled)
+                    Text(L10n.string("backup.previewHint")).foregroundStyle(theme.muted)
+                    ViewThatFits(in: .horizontal) {
+                        HStack {
+                            previewButton.buttonStyle(WorkspaceButton(primary: true))
+                            operationButtons
+                        }.fixedSize()
+                        VStack(alignment: .leading) {
+                            previewButton.buttonStyle(WorkspaceButton(primary: true))
+                            operationButtons
+                        }
+                    }
+                }
+                .padding(22).frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    LinearGradient(
+                        colors: [theme.accent.opacity(0.19), theme.soft],
+                        startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 16)
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16).strokeBorder(theme.edge)
+                        .allowsHitTesting(false)
+                }
+
+                CardView(title: L10n.string("filter.applications.enabled")) {
+                    VStack(spacing: 0) {
+                        summary(
+                            "section.applications.title", "square.grid.2x2",
+                            environment.applications.syncedApps.count)
+                        if environment.settings.projectsEnabled {
+                            Divider()
+                            summary(
+                                "section.projects.title", "folder",
+                                environment.projects.projects.filter(\.enabled).count)
+                        }
+                    }
+                }
+                CardView(title: L10n.string("backup.history.title")) {
+                    VStack(spacing: 0) {
+                        if model.history.isEmpty {
+                            Text(L10n.string("backup.history.empty")).foregroundStyle(
+                                theme.muted
+                            )
+                            .padding()
+                        }
+                        ForEach(model.history.prefix(4)) { record in
+                            if record.id != model.history.first?.id { Divider() }
+                            HStack(spacing: 12) {
+                                Image(
+                                    systemName: record.succeeded
+                                        ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
+                                )
+                                .foregroundStyle(
+                                    record.succeeded ? theme.success : Color.orange
+                                )
+                                .accessibilityLabel(
+                                    L10n.string(
+                                        record.succeeded
+                                            ? "backup.history.success" : "backup.history.failure"))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(
+                                        L10n.string(
+                                            record.command == "restore"
+                                                ? "backup.command.restore" : "backup.command.backup"
+                                        ))
+                                    Text(
+                                        record.application
+                                            ?? L10n.string("backup.history.allApplications")
+                                    )
+                                    .font(.caption).foregroundStyle(theme.muted)
+                                }
+                                Spacer()
+                                Text(
+                                    record.date,
+                                    format: .dateTime.day().month().year().hour().minute()
+                                )
+                                .foregroundStyle(theme.muted)
+                            }.padding(14)
+                        }
+                    }
+                }
+            }.frame(maxWidth: 760).padding(24).frame(maxWidth: .infinity)
+        }
+    }
+
+    private func summary(_ key: String, _ icon: String, _ count: Int) -> some View {
+        HStack {
+            Image(systemName: icon).foregroundStyle(theme.link).frame(width: 22)
+            Text(L10n.string(key))
+            Spacer()
+            Text(count, format: .number).monospacedDigit()
+        }.padding(14)
     }
 
 }

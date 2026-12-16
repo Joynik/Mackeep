@@ -37,6 +37,16 @@ final class ProjectsModelTests: XCTestCase {
         return ProjectsModel(command: command)
     }
 
+    func testOpeningProjectsReusesPreloadedList() async throws {
+        let model = try makeModel()
+        await model.load()
+        try Data().write(to: directory.appendingPathComponent("projects.json.fail"))
+        await model.loadIfNeeded()
+        XCTAssertNil(model.presentedError)
+        await model.load()
+        XCTAssertNotNil(model.presentedError)
+    }
+
     func testSaveReloadRenameAndDelete() async throws {
         let model = try makeModel()
         var project = MackeepProject(

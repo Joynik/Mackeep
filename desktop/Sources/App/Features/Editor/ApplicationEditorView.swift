@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The editor of the config file of an application.
 struct ApplicationEditorView: View {
+    @Environment(\.workspaceTheme) private var theme
     /// The model of the editor.
     @Bindable var model: ApplicationEditorModel
     @Environment(AppEnvironment.self) private var environment
@@ -12,6 +13,7 @@ struct ApplicationEditorView: View {
     /// Whether the file was changed by something else.
     @State private var showsReloadAlert = false
 
+    @FocusState private var editingText: Bool
     /// Whether the window of the search is shown.
     @State private var showsSearch = false
 
@@ -20,13 +22,14 @@ struct ApplicationEditorView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            toolbar
+            toolbar.background(theme.panel)
             Divider()
             content
             Divider()
-            footer
+            footer.background(theme.panel)
         }
         .frame(minWidth: 720, minHeight: 520)
+        .workspaceCanvas()
         .disabled(environment.backup.isRunning)
         .navigationTitle(model.title)
         // The controls of the window have the same height, so they line up.
@@ -81,13 +84,13 @@ struct ApplicationEditorView: View {
 
             Spacer(minLength: 12)
 
-            Picker("", selection: $model.isTextMode) {
-                Text(L10n.string("editor.mode.form")).tag(false)
-                Text(L10n.string("editor.mode.text")).tag(true)
-            }
-            .pickerStyle(.segmented)
+            WorkspaceSegments(
+                second: $model.isTextMode,
+                titles: (
+                    L10n.string("editor.mode.form"), L10n.string("editor.mode.text")
+                )
+            )
             .frame(width: 200)
-            .labelsHidden()
         }
         .padding(12)
         .onChange(of: model.paths) {
@@ -125,7 +128,7 @@ struct ApplicationEditorView: View {
 
     /// The form of the config file.
     private var form: some View {
-        Form {
+        WorkspaceForm {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     FieldInfoLabel(
@@ -250,7 +253,6 @@ struct ApplicationEditorView: View {
                 )
             }
         }
-        .formStyle(.grouped)
     }
 }
 
@@ -268,10 +270,12 @@ extension ApplicationEditorView {
                 )
             )
             .font(.body.monospaced())
+            .scrollContentBackground(.hidden)
             .multilineTextAlignment(.leading)
             // The native text editor already adds its own horizontal inset.
             .padding(.horizontal, 3)
             .padding(.vertical, AppControl.fieldInset)
+            .focused($editingText).inputSurface(focused: editingText).padding(18)
             .accessibilityLabel(L10n.string("editor.text.label"))
         }
     }
@@ -296,7 +300,7 @@ extension ApplicationEditorView {
             if model.hasUnsavedChanges {
                 Text(L10n.string("editor.unsaved"))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.muted)
             }
 
             Button(L10n.string("editor.undo")) {
@@ -308,6 +312,7 @@ extension ApplicationEditorView {
             Button(L10n.string("editor.save")) {
                 save()
             }
+            .buttonStyle(WorkspaceButton(primary: true))
             .keyboardShortcut("s", modifiers: .command)
             .disabled(!model.canSave)
         }
@@ -345,6 +350,7 @@ extension ApplicationEditorView {
 
 /// The title of a block of the config file, with its description.
 struct BlockHeader: View {
+    @Environment(\.workspaceTheme) private var theme
     /// The title of the block.
     let title: String
 
@@ -356,7 +362,7 @@ struct BlockHeader: View {
             Text(title)
             Text(description)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(theme.muted)
         }
         .textCase(nil)
     }

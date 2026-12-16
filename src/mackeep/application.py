@@ -10,11 +10,12 @@ import shutil
 import sys
 from collections.abc import Callable, Iterator
 from functools import partial
+from pathlib import Path
 from typing import Any
 
 from . import sqlite_backup, utils
-from .backupstate import BackupState
-from .config import ConfigError
+from .backupstate import BackupState, tree_entries
+from .config import ConfigError, project_paths
 from .excludes import Matcher, Pattern
 from .mackeep import Mackeep
 from .paths import entry_paths, folded_path, inside, same_entry, validate_pair
@@ -731,16 +732,7 @@ class ApplicationProfile:
     @staticmethod
     def _inventory(root: str) -> set[str]:
         """List leaf entries, including symbolic links and empty directories."""
-        if os.path.islink(root) or not os.path.isdir(root):
-            return {""}
-        entries: set[str] = set()
-        for name in os.listdir(root):
-            path = os.path.join(root, name)
-            entries.update(
-                os.path.join(name, child) if child else name
-                for child in ApplicationProfile._inventory(path)
-            )
-        return entries or {""}
+        return {suffix for suffix, leaf in tree_entries(root) if leaf}
 
     def _preserve_local_exclusions(
         self,
@@ -795,16 +787,12 @@ class ApplicationProfile:
             )
 
         if self._restoring:
-            paths = [staged]
-            if os.path.isdir(staged):
-                for parent, directories, files in os.walk(staged):
-                    paths.extend(os.path.join(parent, name) for name in directories + files)
-            for path in reversed(paths):
-                suffix = os.path.relpath(path, staged)
-                entry = relative if suffix == "." else f"{relative}/{suffix}"
+            for suffix, _ in tree_entries(staged):
+                path = os.path.join(staged, suffix) if suffix else staged
+                entry = f"{relative}/{suffix}" if suffix else relative
                 if os.path.islink(path) or self.is_excluded(entry, os.path.isdir(path)):
                     continue
-                backup = source if suffix == "." else os.path.join(source, suffix)
+                backup = os.path.join(source, suffix) if suffix else source
                 key = os.path.relpath(backup, self.mackeep.mackeep_folder)
                 mode = self._restore_modes.get(key)
                 if mode is not None:
@@ -828,7 +816,10 @@ class ApplicationProfile:
         except FileNotFoundError:
             self._report("skip_missing", src=source, dst=destination)
             config_path = self.mackeep.config.config_path
-            if state and os.path.abspath(source) in {config_path, config_path + ".projects.json"}:
+            if state and Path(os.path.abspath(source)) in (
+                Path(config_path),
+                *project_paths(config_path),
+            ):
                 state.keep_previous(self.app_name, backup, owned)
             return
         if self.is_excluded(filename, os.path.isdir(source)):
@@ -896,11 +887,7 @@ class ApplicationProfile:
         def build(staged: str) -> None:
             self._stage_copy(source, destination, filename, staged)
             if state:
-                owned.update(
-                    state.relative(os.path.join(destination, leaf))
-                    for leaf in self._inventory(staged)
-                )
-                state.record_modes(source, staged, destination)
+                state.record_entries(source, staged, destination, owned)
                 state.preserve_shared(self.app_name, destination, staged)
 
         if self.sqlite_files and os.path.normpath(filename) in self.sqlite_files:

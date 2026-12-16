@@ -4,6 +4,8 @@ line-length = 100
 indent-width = 4
 
 extend-exclude = [
+  "dist-bin",
+  ".build-venv",
   "**/migrations/**",
   "desktop",
 ]

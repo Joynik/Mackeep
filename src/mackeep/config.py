@@ -30,6 +30,17 @@ if TYPE_CHECKING:
     import configparser
 
 
+def project_paths(config_path: str) -> tuple[Path, ...]:
+    """Return the write destination followed by any legacy path for this config."""
+    config = Path(config_path)
+    legacy = config.with_name(config.name + ".projects.json")
+    if config.name == MACKEEP_CONFIG_FILE:
+        return config.with_name(".mackeep-project.json"), legacy
+    if config.name == MACKEEP_CONFIG_FILE.lstrip("."):
+        return config.with_name("mackeep-project.json"), legacy
+    return (legacy,)
+
+
 class Config:
     """The Mackeep Config class."""
 

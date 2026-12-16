@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The independently updatable library of application definitions.
 struct LibraryView: View {
+    @Environment(\.workspaceTheme) private var theme
     @Bindable var model: ApplicationsModel
     @Environment(AppEnvironment.self) private var environment
     @State private var searchText = ""
@@ -17,8 +18,8 @@ struct LibraryView: View {
                     text: $searchText,
                     placeholder: L10n.string("applications.search.placeholder")
                 )
-                .appFieldStyle()
-                .frame(minWidth: 100, idealWidth: 180, maxWidth: 220)
+                .appFieldStyle(search: true)
+                .frame(minWidth: 140, maxWidth: .infinity)
                 .accessibilityLabel(L10n.string("applications.search.placeholder"))
                 Toggle(
                     L10n.string("filter.applications.installed"),
@@ -40,7 +41,7 @@ struct LibraryView: View {
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.white)
                                 .frame(width: 20, height: 20)
-                                .background(.blue, in: Circle())
+                                .background(theme.accent, in: Circle())
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
                         }
@@ -67,11 +68,13 @@ struct LibraryView: View {
             .padding(16)
             Divider()
 
+            let newItems = availableNew
+            let items = available
             List {
-                ForEach(availableNew) { definition in
+                ForEach(newItems) { definition in
                     newDefinitionRow(definition)
                 }
-                ForEach(available, id: \.name) { application in
+                ForEach(items, id: \.name) { application in
                     LibraryDefinitionRow(
                         application: application,
                         model: model,
@@ -82,16 +85,19 @@ struct LibraryView: View {
                 }
             }
             .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(theme.panel)
             .contentMargins(.horizontal, 0, for: .scrollContent)
             .overlay {
-                if available.isEmpty && availableNew.isEmpty {
+                if items.isEmpty && newItems.isEmpty {
                     ContentUnavailableView.search(text: searchText)
                 }
             }
             Divider()
-            libraryStatus
+            libraryStatus(count: items.count + newItems.count)
         }
         .frame(minWidth: 820, minHeight: 420)
+        .workspaceCanvas()
         .accessibilityIdentifier("applications.library.window")
         .confirmationDialog(
             L10n.string(
@@ -124,14 +130,11 @@ struct LibraryView: View {
     private func newDefinitionRow(_ definition: NewLibraryDefinition) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Image(systemName: "macwindow")
-                    .foregroundStyle(.secondary)
-                    .frame(width: 20)
-                    .accessibilityHidden(true)
+                AppBadge(name: definition.displayName, size: 36)
                 Text(definition.displayName)
                 Spacer()
                 Label(L10n.string("applications.library.new"), systemImage: "sparkle")
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(theme.link)
                     .accessibilityIdentifier("applications.library.new")
                 Button {
                     Task { await model.updateLibrary(application: definition.name) }
@@ -143,16 +146,17 @@ struct LibraryView: View {
                 .disabled(isBusy || environment.backup.isRunning)
                 .accessibilityIdentifier("applications.library.download")
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 20)
             .padding(.vertical, 8)
             Divider()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .listRowInsets(EdgeInsets())
         .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
     }
 
-    private var libraryStatus: some View {
+    private func libraryStatus(count: Int) -> some View {
         HStack(spacing: 8) {
             if isBusy {
                 ProgressView().controlSize(.small)
@@ -170,9 +174,10 @@ struct LibraryView: View {
                 Text(checkedAt, style: .time)
             }
             Spacer(minLength: 0)
+            Text(L10n.string("applications.count", count)).monospacedDigit()
         }
         .font(.callout)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(theme.muted)
         .padding(12)
     }
 
@@ -204,6 +209,7 @@ struct LibraryView: View {
 
 /// A row of the list of the applications.
 struct ApplicationRow: View {
+    @Environment(\.workspaceTheme) private var theme
     /// The application.
     let application: MackeepApplication
 
@@ -223,58 +229,37 @@ struct ApplicationRow: View {
                 )
             )
             .labelsHidden()
-            .appSwitchSize()
+            .toggleStyle(.checkbox)
             .accessibilityLabel(
                 L10n.string("applications.sync.label", application.displayName)
             )
 
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(application.displayName)
-                        .font(.body)
-                    Text(application.name)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+            AppBadge(name: application.displayName)
+            Text(application.displayName)
+                .font(.body.weight(.medium)).lineLimit(1).help(application.name)
                 .accessibilityIdentifier("applications.list.item")
-
-                Spacer(minLength: 8)
-
-                if let error: String = application.error {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                        .help(error)
-                        .accessibilityLabel(L10n.string("applications.error.label"))
-                }
-
-                if model.isInstalled(application) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.tint)
-                        .help(L10n.string("applications.installed.label"))
-                        .accessibilityLabel(L10n.string("applications.installed.label"))
-                }
-
-                Image(systemName: application.isCustom ? "person.crop.circle" : "shippingbox")
-                    .foregroundStyle(.secondary)
-                    .help(
-                        application.isCustom
-                            ? L10n.string("applications.source.custom")
-                            : L10n.string("applications.source.builtin")
-                    )
-                    .accessibilityLabel(
-                        application.isCustom
-                            ? L10n.string("applications.source.custom")
-                            : L10n.string("applications.source.builtin")
-                    )
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2, perform: onEdit)
+            if let error = application.error {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).help(
+                    error)
             }
-            .contentShape(Rectangle())
-            .onTapGesture(count: 2, perform: onEdit)
+            let source = L10n.string(
+                application.isCustom ? "applications.source.custom" : "applications.library.button")
+            Image(systemName: application.isCustom ? "person.crop.circle" : "books.vertical")
+                .frame(width: 18)
+                .foregroundStyle(model.selection == application.name ? theme.text : theme.muted)
+                .accessibilityLabel(source)
+                .help(source)
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 8)
+        .browserSelection(model.selection == application.name)
     }
 }
 
 private struct LibraryDefinitionRow: View {
+    @Environment(\.workspaceTheme) private var theme
     let application: MackeepApplication
     let model: ApplicationsModel
     let isBusy: Bool
@@ -284,11 +269,8 @@ private struct LibraryDefinitionRow: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Image(systemName: "macwindow")
-                    .foregroundStyle(.secondary)
-                    .frame(width: 20)
-                    .accessibilityHidden(true)
-                Text(application.displayName)
+                AppBadge(name: application.displayName, size: 36)
+                Text(application.displayName).font(.body.weight(.medium))
                 Spacer()
                 if model.removedLibraryDefinitions.contains(application.name) {
                     Label(
@@ -301,32 +283,30 @@ private struct LibraryDefinitionRow: View {
                 } else if model.libraryUpdates.contains(application.name) {
                     Image(systemName: "arrow.down.circle.fill")
                         .font(.callout)
-                        .foregroundStyle(.blue)
+                        .foregroundStyle(theme.link)
                         .help(L10n.string("applications.library.updateAvailable"))
                         .accessibilityLabel(L10n.string("applications.library.updateAvailable"))
                         .accessibilityIdentifier("applications.library.updateAvailable")
                 }
                 if model.isInstalled(application) {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.blue)
+                        .foregroundStyle(theme.link)
                         .help(L10n.string("applications.installed.label"))
                         .accessibilityLabel(L10n.string("applications.installed.label"))
                 }
                 if model.isListed(application) {
                     Label(L10n.string("applications.library.added"), systemImage: "checkmark")
-                        .foregroundStyle(.green)
+                        .foregroundStyle(theme.success)
                         .frame(width: 132, height: AppControl.height)
-                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+                        .background(theme.soft, in: RoundedRectangle(cornerRadius: 6))
                 } else if !model.removedLibraryDefinitions.contains(application.name) {
                     Button {
                         model.addToTheList(application)
                     } label: {
                         Label(L10n.string("applications.library.addOne"), systemImage: "plus")
-                            .foregroundStyle(.blue)
-                            .frame(width: 132, height: AppControl.height)
-                            .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+                            .frame(width: 116)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(WorkspaceButton(compact: true))
                     .accessibilityIdentifier("applications.library.add")
                 }
                 if model.removedLibraryDefinitions.contains(application.name) {
@@ -337,12 +317,13 @@ private struct LibraryDefinitionRow: View {
                     .accessibilityIdentifier("applications.library.removeDefinition")
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 20)
             .padding(.vertical, 8)
             Divider()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .listRowInsets(EdgeInsets())
         .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
     }
 }

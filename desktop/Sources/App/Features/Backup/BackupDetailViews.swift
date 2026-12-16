@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The table of the actions of a plan.
 struct PlanTableView: View {
+    @Environment(\.workspaceTheme) private var theme
     /// The actions.
     let actions: [MackeepAction]
     var isPreview = true
@@ -54,9 +55,9 @@ struct PlanTableView: View {
                     )
                 )
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(theme.muted)
             }
-        }
+        }.scrollContentBackground(.hidden).background(theme.panel)
     }
 
     /// Translate protocol action codes without changing the CLI contract.
@@ -96,6 +97,7 @@ struct PlanTableView: View {
 
 /// The sheet that confirms a restore.
 struct RestoreConfirmationView: View {
+    @Environment(\.workspaceTheme) private var theme
     /// The model of the backup section.
     @Bindable var model: BackupModel
 
@@ -130,7 +132,7 @@ struct RestoreConfirmationView: View {
                     .foregroundStyle(.orange)
                 }
                 if plan.summary.truncated == true {
-                    Text(L10n.string("backup.plan.truncated")).foregroundStyle(.secondary)
+                    Text(L10n.string("backup.plan.truncated")).foregroundStyle(theme.muted)
                 }
                 Text(L10n.string("backup.restore.destination")).font(.headline)
                 restorePlan(actions)
@@ -159,6 +161,7 @@ struct RestoreConfirmationView: View {
         .onDisappear { if model.isPreview { model.cancel() } }
         .padding(20)
         .frame(width: 720, height: 560)
+        .workspaceCanvas()
         .onAppear {
             model.dryRunRestore()
         }
@@ -179,7 +182,7 @@ struct RestoreConfirmationView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(L10n.string("backup.restore.source"))
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(theme.muted)
                             Text(verbatim: action.src)
                                 .font(.callout.monospaced())
                                 .textSelection(.enabled)
@@ -230,6 +233,7 @@ struct RestoreConfirmationView: View {
 
 /// The sheet that shows the history of the runs.
 struct HistoryView: View {
+    @Environment(\.workspaceTheme) private var theme
     /// The model of the backup section.
     @Bindable var model: BackupModel
 
@@ -252,7 +256,7 @@ struct HistoryView: View {
 
             if model.history.isEmpty {
                 Text(L10n.string("backup.history.empty"))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.muted)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else {
                 Table(model.history) {
@@ -311,8 +315,8 @@ struct HistoryView: View {
                     }
                     .width(min: 120, ideal: 180)
                 }
-                .tableStyle(.inset(alternatesRowBackgrounds: true))
-                .border(Color(nsColor: .separatorColor))
+                .tableStyle(.inset(alternatesRowBackgrounds: false))
+                .scrollContentBackground(.hidden).workspaceSurface()
             }
 
             HStack {
@@ -325,6 +329,7 @@ struct HistoryView: View {
         .appError($model.presentedError)
         .padding(20)
         .frame(width: 1000, height: 480)
+        .workspaceCanvas()
         .onAppear { model.loadHistory() }
     }
 }

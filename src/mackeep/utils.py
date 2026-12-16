@@ -4,6 +4,7 @@ import base64
 import binascii
 import errno
 import fnmatch
+import json
 import os
 import platform
 import shutil
@@ -267,6 +268,30 @@ def error(message: str) -> NoReturn:
     sys.exit(fail + text + end if sys.stderr.isatty() else text)
 
 
+def _single_cloud_folder(folders: list[Path], provider: str) -> str:
+    """Never choose between accounts on behalf of the user."""
+    if len(folders) != 1:
+        error(f"Cannot identify one {provider} account. Select its folder using file_system.")
+    folder = folders[0]
+    if not folder.is_absolute() or not folder.is_dir():
+        error(constants.ERROR_UNABLE_TO_FIND_STORAGE.format(provider=provider))
+    return str(folder)
+
+
+def _cloud_roots(prefix: str) -> list[Path]:
+    cloud = Path.home() / "Library/CloudStorage"
+    if not cloud.is_dir():
+        return []
+    try:
+        return [
+            p
+            for p in cloud.iterdir()
+            if (p.name == prefix or p.name.startswith(prefix + "-")) and p.is_dir()
+        ]
+    except OSError:
+        error(f"Cannot inspect {prefix} accounts in CloudStorage.")
+
+
 def get_dropbox_folder_location() -> str:
     """
     Try to locate the Dropbox folder.
@@ -274,6 +299,17 @@ def get_dropbox_folder_location() -> str:
     Returns:
         (str) Full path to the current Dropbox folder
     """
+    info = Path.home() / ".dropbox/info.json"
+    if info.is_file():
+        try:
+            accounts = json.loads(info.read_text(encoding="utf-8"))
+            folders = [Path(item["path"]) for item in accounts.values()]
+            return _single_cloud_folder(folders, "Dropbox")
+        except AttributeError, KeyError, OSError, TypeError, ValueError:
+            error("Cannot read Dropbox account paths from info.json.")
+    roots = _cloud_roots("Dropbox")
+    if roots:
+        return _single_cloud_folder(roots, "Dropbox")
     host_db_path = os.path.join(os.path.expanduser("~"), ".dropbox/host.db")
     min_host_db_fields = 2
     try:
@@ -301,6 +337,27 @@ def get_google_drive_folder_location() -> str:
     Returns:
         (str) Full path to the current Google Drive folder
     """
+    roots = _cloud_roots("GoogleDrive")
+    if roots:
+        root = Path(_single_cloud_folder(roots, "Google Drive"))
+        # The account root also contains shared drives and is not writable.
+        names = (
+            "My Drive",
+            "Мой диск",
+            "Мій диск",
+            "Meine Ablage",
+            "Mon Drive",
+            "Mi unidad",
+            "Il mio Drive",
+            "Meu Drive",
+            "マイドライブ",
+            "내 드라이브",
+            "我的云端硬盘",
+        )
+        return _single_cloud_folder(
+            [root / name for name in names if (root / name).is_dir()], "Google Drive"
+        )
+
     gdrive_db_path = "Library/Application Support/Google/Drive/sync_config.db"
     yosemite_gdrive_db_path = "Library/Application Support/Google/Drive/user_default/sync_config.db"
     yosemite_gdrive_db = os.path.join(os.path.expanduser("~"), yosemite_gdrive_db_path)

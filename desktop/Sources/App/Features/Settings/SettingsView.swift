@@ -3,6 +3,7 @@ import SwiftUI
 
 /// The settings of Mackeep.
 struct SettingsView: View {
+    @Environment(\.workspaceTheme) private var theme
     /// The model of the settings.
     @Bindable var model: SettingsModel
 
@@ -12,15 +13,10 @@ struct SettingsView: View {
     /// The rule of the global exclusions that is written.
     @State private var newExclude: String = ""
 
-    /// The same inset on both sides of every settings row.
-    private let rowInsets = EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12)
-
     var body: some View {
-        Form {
+        WorkspaceForm {
             storage
-                .listRowInsets(rowInsets)
             ProjectsSettingsSection(model: model)
-                .listRowInsets(rowInsets)
             Section("SQLite") {
                 Toggle(L10n.string("editor.sqlite"), isOn: $model.sqlite.enabled)
                     .toggleStyle(.switch)
@@ -37,22 +33,25 @@ struct SettingsView: View {
                 }
                 Text(L10n.string("settings.sqlite.help"))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.muted)
             }
-            .listRowInsets(rowInsets)
             exclusions
-                .listRowInsets(rowInsets)
             AppearanceSettingsSection(environment: environment)
-                .listRowInsets(rowInsets)
             SecuritySettingsSection(model: model)
-                .listRowInsets(rowInsets)
-            Section(L10n.string("settings.advanced")) {
+            Section {
                 locationRows
-                ToolSettingsRows(model: model)
+                if model.isToolSupported && model.mackeepPath == MackeepDiscovery.bundledPath {
+                    TerminalLinkRow()
+                }
+            } header: {
+                Label(L10n.string("settings.advanced"), systemImage: "slider.horizontal.3")
+                    .foregroundStyle(theme.link)
             }
-            .listRowInsets(rowInsets)
         }
-        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .frame(maxWidth: 808)
+        .frame(maxWidth: .infinity)
+        .workspaceCanvas()
         .labeledContentStyle(CenteredSettingsRowStyle())
         .navigationTitle(L10n.string("section.settings.title"))
         .appError($model.presentedError)
@@ -70,36 +69,31 @@ struct SettingsView: View {
             // The settings are read when the section is shown for the
             // first time, the window does not wait for them.
             model.load()
+            model.refreshStorage()
         }
     }
 
     /// The storage of Mackeep.
     private var storage: some View {
-        Section(L10n.string("settings.storage.title")) {
-            Picker(L10n.string("settings.storage.type"), selection: $model.engine) {
-                ForEach(StorageEngine.allCases) { engine in
-                    Text(engine.title).tag(engine)
+        Section {
+            LabeledContent(L10n.string("settings.storage.type")) {
+                Picker(L10n.string("settings.storage.type"), selection: $model.engine) {
+                    ForEach(StorageEngine.allCases) { engine in
+                        Text(engine.title).tag(engine)
+                    }
                 }
+                .workspacePicker()
             }
             .onChange(of: model.engine) {
                 model.save()
             }
 
             LabeledContent(L10n.string("settings.storage.available")) {
-                Label(
-                    model.engine.isAvailable
-                        ? L10n.string("settings.storage.yes")
-                        : L10n.string("settings.storage.no"),
-                    systemImage: model.engine.isAvailable
-                        ? "checkmark.circle.fill"
-                        : "xmark.circle.fill"
-                )
-                .foregroundStyle(model.engine.isAvailable ? .green : .orange)
+                StorageStatus(model: model)
             }
 
             if model.engine == .fileSystem {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(L10n.string("settings.storage.path"))
+                LabeledContent(L10n.string("settings.storage.path")) {
                     HStack(spacing: 8) {
                         LeadingTextField(
                             text: $model.storagePath,
@@ -117,8 +111,7 @@ struct SettingsView: View {
                 }
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text(L10n.string("settings.storage.directory"))
+            LabeledContent(L10n.string("settings.storage.directory")) {
                 LeadingTextField(
                     text: $model.directory,
                     onSubmit: { model.save() }, onEditingEnded: { model.save() }
@@ -134,6 +127,9 @@ struct SettingsView: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
+        } header: {
+            Label(L10n.string("settings.storage.title"), systemImage: "externaldrive")
+                .foregroundStyle(theme.link)
         }
     }
 
@@ -165,6 +161,7 @@ struct SettingsView: View {
                     } label: {
                         Image(systemName: "plus")
                     }
+                    .buttonStyle(WorkspaceButton(primary: true))
                     .disabled(newExclude.isEmpty)
                     .help(L10n.string("settings.exclusions.add"))
                 }
@@ -172,7 +169,7 @@ struct SettingsView: View {
 
             if model.globalExclude.isEmpty {
                 Text(L10n.string("settings.exclusions.empty"))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.muted)
             } else {
                 ForEach(model.globalExclude, id: \.self) { pattern in
                     HStack {
@@ -186,10 +183,9 @@ struct SettingsView: View {
                             Image(systemName: "minus.circle")
                         }
                         .buttonStyle(.plain)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(theme.muted)
                     }
                     .frame(minHeight: AppControl.height, alignment: .center)
-                    .listRowInsets(rowInsets)
                 }
             }
         }
@@ -278,12 +274,13 @@ struct ToolCompatibilityView: View {
 
 /// Keep labels and controls centered even when their heights differ.
 private struct CenteredSettingsRowStyle: LabeledContentStyle {
+    @Environment(\.workspaceTheme) private var theme
     func makeBody(configuration: Configuration) -> some View {
         HStack(alignment: .center) {
             configuration.label
             Spacer(minLength: 16)
             configuration.content
-                .foregroundStyle(.secondary)
+                .foregroundStyle(theme.muted)
         }
     }
 }

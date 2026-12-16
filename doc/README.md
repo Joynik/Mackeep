@@ -24,15 +24,17 @@ quotes inside the INI file.
 
 The storage engine determines the base folder. `directory`, default `Mackeep`, is appended to it. It
 must be a nonempty relative path without `.` or `..` components, and its resolved destination must
-stay inside the base folder. The base folder must exist before backup; Mackeep asks to create its
-backup subdirectory when needed.
+stay inside the base folder. The base folder must exist before backup; interactive commands ask to
+create the backup subdirectory. Desktop authorizes creation of that specific subdirectory when you
+start a backup. Standalone JSON commands still require explicit confirmation via `--force` to create
+it. A dry run never creates it.
 
 | Engine | Base folder |
 | --- | --- |
 | `unconfigured` | No storage selected; backup/restore cannot run |
 | `file_system` | Explicit `path`, absolute or relative to HOME |
-| `dropbox` | Detected from the local Dropbox configuration |
-| `google_drive` | Detected from the supported local Google Drive database |
+| `dropbox` | Dropbox info.json, a CloudStorage folder, or legacy host.db |
+| `google_drive` | My Drive under CloudStorage, or the legacy sync database |
 | `icloud` | `~/Library/Mobile Documents/com~apple~CloudDocs` |
 
 ```ini
@@ -46,7 +48,10 @@ This stores backups under `~/dotfiles/Mackeep`. The file-system `path` option is
 value is unconfigured, not HOME. Both HOME-relative paths and `~/...` are accepted. Older configs
 without an engine retain the implicit Dropbox behavior. Provider detection depends on the local
 client layout; use `file_system` when detection cannot find the folder. Mackeep copies files
-locally; the storage provider handles remote sync.
+locally. The provider handles remote sync. A successful backup confirms the local copy only. For
+multiple accounts or an unrecognized localized My Drive folder, select the exact synced folder with
+`file_system`. Before restoring on another Mac, wait for sync and download files that are only
+available online.
 
 ### Switching storage
 
@@ -358,8 +363,11 @@ must stay within the project root; `.` selects the whole root. Exclusions use th
 pattern syntax but are relative to the project root. Application and global HOME/XDG exclusions do
 not apply to projects. Nested symbolic links are copied as links, without traversing their targets.
 
-Definitions are stored beside the selected main config, with `.projects.json` appended to its name
-(default: `~/.mackeep.cfg.projects.json`). Existing backups are stored in
+Definitions live in `~/.mackeep-project.json`, beside the main configuration. Mackeep still reads
+`~/.mackeep.cfg.projects.json` until the first project edit. Saving that edit preserves the original
+as `~/.mackeep-project.json.bak`. If both names exist, reconcile the files before editing. For XDG,
+`mackeep.cfg` pairs with `mackeep-project.json`. For other custom config filenames, Mackeep retains
+the existing `.projects.json` suffix to keep profiles separate. Existing backups are stored in
 `<resolved_backup_dir>/Project/<name>/`, preserving the selected paths relative to the project root.
 Names must be unique regardless of case or equivalent Unicode spelling. Backup and restore stop if
 another project owns the folder or the ownership index cannot identify a nonempty snapshot. Choose a
@@ -367,7 +375,7 @@ different name for a new project. To recover an existing project, restore its or
 and matching ownership index. Renaming a project keeps its UUID; the next backup uses the new name.
 Restore writes into the currently configured root. Deleting a definition keeps source files. Its
 snapshot remains until the next successful full backup with projects enabled. Each settings update
-keeps the previous JSON in `.projects.json.bak` and replaces the live file atomically. Back up the
+keeps the previous JSON with a `.bak` suffix and replaces the live file atomically. Back up the
 definitions file separately when moving configuration to another computer.
 
 ```text

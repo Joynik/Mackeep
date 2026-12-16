@@ -3,6 +3,7 @@
 import json
 import os
 import stat
+from collections.abc import Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -14,6 +15,26 @@ PERMISSION_BITS = 0o777
 
 if TYPE_CHECKING:
     from .transaction import Transaction
+
+
+def tree_entries(root: str) -> Iterator[tuple[str, bool]]:
+    """Yield relative paths children first. Links and empty folders are leaves."""
+    pending = [("", False)]
+    while pending:
+        suffix, visited = pending.pop()
+        if visited:
+            yield suffix, False
+            continue
+        path = os.path.join(root, suffix) if suffix else root
+        if os.path.islink(path) or not os.path.isdir(path):
+            yield suffix, True
+            continue
+        children = os.listdir(path)
+        if not children:
+            yield suffix, True
+            continue
+        pending.append((suffix, True))
+        pending.extend((os.path.join(suffix, name), False) for name in children)
 
 
 class BackupState:
@@ -160,15 +181,18 @@ class BackupState:
 
         transaction.prepare(self.path, write)
 
-    def record_modes(self, source: str, staged: str, destination: str) -> None:
-        """Record source permissions only for entries actually copied into staging."""
-        paths = [staged]
-        if os.path.isdir(staged) and not os.path.islink(staged):
-            for parent, directories, files in os.walk(staged):
-                paths.extend(os.path.join(parent, name) for name in directories + files)
-        for path in paths:
-            suffix = os.path.relpath(path, staged)
-            original = source if suffix == "." else os.path.join(source, suffix)
-            target = destination if suffix == "." else os.path.join(destination, suffix)
-            if not os.path.islink(path) and os.path.exists(original):
-                self.modes[self.relative(target)] = stat.S_IMODE(os.stat(original).st_mode) & 0o777
+    def record_entries(self, source: str, staged: str, destination: str, owned: set[str]) -> None:
+        """Capture ownership and original permissions in one staging traversal."""
+        for suffix, leaf in tree_entries(staged):
+            path = os.path.join(staged, suffix) if suffix else staged
+            target = os.path.join(destination, suffix) if suffix else destination
+            key = self.relative(target)
+            if leaf:
+                owned.add(key)
+            if not os.path.islink(path):
+                original = os.path.join(source, suffix) if suffix else source
+                try:
+                    mode = os.stat(original).st_mode
+                except FileNotFoundError:
+                    continue
+                self.modes[key] = stat.S_IMODE(mode) & PERMISSION_BITS

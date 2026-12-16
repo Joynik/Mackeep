@@ -103,7 +103,7 @@ from mackeep.application import ApplicationProfile, Reporter
 from mackeep.appsdb import ApplicationsDatabase
 from mackeep.backupstate import BackupState
 from mackeep.cleanup import cleanup_backup
-from mackeep.config import Config, ConfigError
+from mackeep.config import Config, ConfigError, project_paths
 from mackeep.constants import (
     MACKEEP_APP_NAME,
     VERSION,
@@ -432,7 +432,8 @@ def _finish_backup(
         any(owner.startswith(PREFIX) for owner in state.owners)
         or Path(ctx.mckp.mackeep_folder, "Project").exists()
         or any(
-            os.path.relpath(project_store.path, Path.home()) in paths
+            os.path.relpath(candidate, Path.home()) in paths
+            for candidate in project_store.paths
             for paths in state.owners.values()
         )
     ):
@@ -855,6 +856,7 @@ def _config_json(ctx: _Context) -> dict[str, Any]:
         "version": VERSION,
         "projects_enabled": config.projects_enabled,
         "config_file": config.config_path,
+        "projects_file": str(ProjectStore(config.config_path).path),
         "custom_apps_dir": ApplicationsDatabase.get_custom_apps_dir(),
         "custom_apps_dirs": ApplicationsDatabase.get_custom_apps_dirs(),
         "errors": config.errors,
@@ -983,7 +985,11 @@ def _cmd_json(args: dict[str, Any], ctx: _Context, stream: TextIO) -> None:
             # backup folder to exist.
             ctx.mckp.check_for_usable_environment()
         elif args["backup"]:
-            ctx.mckp.check_for_usable_backup_env()
+            # Desktop authorizes creation only at the destination it just resolved.
+            requested = os.environ.get("MACKEEP_CREATE_BACKUP_DIRECTORY")
+            ctx.mckp.check_for_usable_backup_env(
+                create_folder=not args["--force-no"] and requested == ctx.mckp.mackeep_folder
+            )
         else:
             ctx.mckp.check_for_usable_restore_env()
 
@@ -1256,8 +1262,7 @@ def _run(args: dict[str, Any], json_mode: bool, stdout: TextIO) -> None:
     if args["backup"]:
         config_path = Config.resolve_path(config_file)
         backup_settings = {
-            path: _settings_bytes(path)
-            for path in (Path(config_path), ProjectStore(config_path).path)
+            path: _settings_bytes(path) for path in (Path(config_path), *project_paths(config_path))
         }
     mckp = Mackeep(config_file, read_only=bool(args["--dry-run"] or args["backup"]))
     if backup_settings and Path(mckp.config.config_path) not in backup_settings:

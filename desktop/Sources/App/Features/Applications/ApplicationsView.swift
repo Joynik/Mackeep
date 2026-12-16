@@ -14,6 +14,7 @@ enum ApplicationsSheet: Identifiable {
 
 /// The list of the applications of Mackeep.
 struct ApplicationsView: View {
+    @Environment(\.workspaceTheme) private var theme
     /// The model of the list.
     @Bindable var model: ApplicationsModel
 
@@ -30,7 +31,18 @@ struct ApplicationsView: View {
         VStack(spacing: 0) {
             toolbar
             Divider()
-            list
+            let visible = model.visibleApplications
+            list(visible)
+            Divider()
+            HStack {
+                Text(L10n.string("applications.count", visible.count))
+                Spacer()
+                Label(
+                    String(visible.filter { model.isEnabled($0) }.count),
+                    systemImage: "checkmark.square"
+                )
+                .help(L10n.string("filter.applications.enabled"))
+            }.font(.callout).foregroundStyle(theme.muted).padding(14)
         }
         .navigationTitle(L10n.string("section.applications.title"))
         .appError($model.presentedError)
@@ -83,74 +95,53 @@ struct ApplicationsView: View {
 
     /// The tools of the list.
     private var toolbar: some View {
-        VStack(spacing: 13) {
-            HStack(spacing: 8) {
-                LeadingTextField(
-                    text: $model.searchText,
-                    placeholder: L10n.string("applications.search.placeholder")
-                )
-                .appFieldStyle()
-                .frame(maxWidth: .infinity)
-                .accessibilityLabel(L10n.string("applications.search.placeholder"))
-
-                Picker("", selection: $model.filter) {
-                    ForEach(ApplicationFilter.allCases) { filter in
-                        Text(filter.title).tag(filter)
-                    }
-                }
-                .pickerStyle(.menu)
-                .frame(width: 200)
-                // The menu of macOS has a big padding inside, it is taken
-                // away, so the filter stands right next to the search
-                .padding(.leading, -32)
-                .accessibilityLabel(L10n.string("applications.filter.label"))
-            }
-            HStack(spacing: 12) {
-                Button {
-                    openWindow(id: "library")
-                } label: {
-                    HStack(spacing: 6) {
-                        Label(
-                            L10n.string("applications.library.button"),
-                            systemImage: "books.vertical"
-                        )
-                        if !model.libraryUpdates.isEmpty {
-                            Text(model.libraryUpdates.count, format: .number)
-                                .font(.caption.weight(.semibold))
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 1)
-                                .foregroundStyle(.white)
-                                .background(.tint, in: Capsule())
-                                .accessibilityLabel(
-                                    L10n.string("applications.library.updateAvailable")
-                                )
-                                .accessibilityIdentifier("applications.library.badge")
-                        }
-                    }
-                }
-                .help(L10n.string("applications.library.button"))
-                .accessibilityLabel(L10n.string("applications.library.button"))
-                .accessibilityIdentifier("applications.library.button")
-
-                Button {
-                    sheet = .creator(
-                        ApplicationCreatorModel(directory: model.customAppsDirectory)
-                    )
-                } label: {
+        BrowserTools(
+            search: $model.searchText, placeholder: L10n.string("applications.search.placeholder"),
+            filter: L10n.string("applications.filter.label") + " · " + model.filter.title,
+            active: model.filter != .all, selection: $model.filter,
+            options: ApplicationFilter.allCases, title: \.title
+        ) {
+            Button {
+                openWindow(id: "library")
+            } label: {
+                HStack(spacing: 6) {
                     Label(
-                        L10n.string("applications.create.add"),
-                        systemImage: "plus.square"
+                        L10n.string("applications.library.button"),
+                        systemImage: "books.vertical"
                     )
+                    if !model.libraryUpdates.isEmpty {
+                        Text(model.libraryUpdates.count, format: .number)
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .foregroundStyle(.white)
+                            .background(.tint, in: Capsule())
+                            .accessibilityLabel(
+                                L10n.string("applications.library.updateAvailable")
+                            )
+                            .accessibilityIdentifier("applications.library.badge")
+                    }
                 }
-                .help(L10n.string("applications.create.add"))
-                .accessibilityIdentifier("applications.create.button")
-
-                Spacer(minLength: 8)
             }
+            .help(L10n.string("applications.library.button"))
+            .accessibilityLabel(L10n.string("applications.library.button"))
+            .accessibilityIdentifier("applications.library.button")
+
+            Button {
+                sheet = .creator(
+                    ApplicationCreatorModel(directory: model.customAppsDirectory)
+                )
+            } label: {
+                Label(
+                    L10n.string("applications.create.add"),
+                    systemImage: "plus"
+                )
+            }
+            .buttonStyle(WorkspaceButton(primary: true, compact: true))
+            .help(L10n.string("applications.create.add"))
+            .accessibilityIdentifier("applications.create.button")
+
         }
-        // The controls of the panel have the same height, so they line up.
-        .appControlSize()
-        .padding(12)
     }
 
     /// Copy the selected application, so it can be changed.
@@ -193,9 +184,9 @@ struct ApplicationsView: View {
     }
 
     /// The list of the applications.
-    private var list: some View {
+    private func list(_ visible: [MackeepApplication]) -> some View {
         List(selection: $model.selection) {
-            if model.visibleApplications.isEmpty {
+            if visible.isEmpty {
                 ContentUnavailableView {
                     Label {
                         Text(L10n.string("applications.list.empty"))
@@ -208,41 +199,35 @@ struct ApplicationsView: View {
                 .listRowSeparator(.hidden)
             }
 
-            Section {
-                ForEach(model.visibleApplications) { application in
-                    ApplicationRow(application: application, model: model) {
-                        edit(application)
+            ForEach(visible) { application in
+                ApplicationRow(application: application, model: model) {
+                    edit(application)
+                }
+                .tag(application.name)
+                .listRowSeparator(.hidden)
+                .contextMenu {
+                    if application.isCustom {
+                        Button(L10n.string("applications.edit")) {
+                            edit(application)
+                        }
                     }
-                    .tag(application.name)
-                    .contextMenu {
-                        if application.isCustom {
-                            Button(L10n.string("applications.edit")) {
-                                edit(application)
-                            }
-                        }
-                        Button(L10n.string("applications.copy")) {
-                            model.selection = application.name
-                            copySelected()
-                        }
-                        Button(
-                            L10n.string("applications.delete"),
-                            role: .destructive
-                        ) {
-                            model.selection = application.name
-                            deleteSelected()
-                        }
+                    Button(L10n.string("applications.copy")) {
+                        model.selection = application.name
+                        copySelected()
+                    }
+                    Button(
+                        L10n.string("applications.delete"),
+                        role: .destructive
+                    ) {
+                        model.selection = application.name
+                        deleteSelected()
                     }
                 }
-            } header: {
-                Text(
-                    L10n.string(
-                        "applications.count",
-                        model.visibleApplications.count
-                    )
-                )
             }
         }
         .listStyle(.inset)
+        .scrollContentBackground(.hidden)
+        .background(theme.panel)
     }
 
     /// Open the editor of an application.

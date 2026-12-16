@@ -25,9 +25,9 @@ clean:
 # The binary is a folder, not a single file: a single file has to unpack
 # itself on every run, that takes seconds.
 binary:
-	uv build --wheel
-	uv venv .build-venv
-	uv pip install --python .build-venv/bin/python dist/*.whl nuitka
+	uv build --wheel --out-dir dist-bin/wheels
+	uv venv --clear .build-venv
+	uv pip install --python .build-venv/bin/python dist-bin/wheels/mackeep_cli-$$(uv version --short)-*.whl nuitka
 	.build-venv/bin/python -m nuitka --standalone \
 		--output-filename=mackeep-cli \
 		--include-package=mackeep \
@@ -38,6 +38,7 @@ binary:
 		src/mackeep_cli/__main__.py
 	rm -rf dist-bin/mackeep-cli
 	mv dist-bin/__main__.dist dist-bin/mackeep-cli
+	@test "$$(dist-bin/mackeep-cli/mackeep-cli --version)" = "Mackeep $$(uv version --short)"
 
 # Cut a release in one command. Bumps the version of the tool and of the
 # application, syncs the lockfile, then commits, tags and pushes. The release

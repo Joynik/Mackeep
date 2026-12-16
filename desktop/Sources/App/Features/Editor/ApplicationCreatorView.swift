@@ -26,26 +26,22 @@ struct ApplicationCreatorView: View {
             )
             .font(.title3.weight(.semibold))
 
-            Form {
-                Section {
-                    LeadingTextField(
-                        text: $model.displayName,
-                        placeholder: L10n.string("editor.create.name.placeholder")
-                    )
-                    .appFieldStyle()
-                    .accessibilityLabel(L10n.string("editor.create.name.placeholder"))
-                    .accessibilityIdentifier("editor.create.name")
-                    LeadingTextField(
-                        text: $model.name,
-                        placeholder: L10n.string("editor.create.identifier.placeholder")
-                    )
-                    .appFieldStyle()
-                    .accessibilityLabel(L10n.string("editor.create.identifier.placeholder"))
-                    .accessibilityIdentifier("editor.create.identifier")
-                }
-            }
-            .formStyle(.grouped)
-            .frame(height: 140)
+            VStack(spacing: 12) {
+                LeadingTextField(
+                    text: $model.displayName,
+                    placeholder: L10n.string("editor.create.name.placeholder")
+                )
+                .appFieldStyle()
+                .accessibilityLabel(L10n.string("editor.create.name.placeholder"))
+                .accessibilityIdentifier("editor.create.name")
+                LeadingTextField(
+                    text: $model.name,
+                    placeholder: L10n.string("editor.create.identifier.placeholder")
+                )
+                .appFieldStyle()
+                .accessibilityLabel(L10n.string("editor.create.identifier.placeholder"))
+                .accessibilityIdentifier("editor.create.identifier")
+            }.padding(16).workspaceSurface()
 
             if !model.issues.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
@@ -69,12 +65,14 @@ struct ApplicationCreatorView: View {
                     create()
                 }
                 .keyboardShortcut(.defaultAction)
+                .buttonStyle(WorkspaceButton(primary: true))
                 .disabled(!model.canCreate)
                 .accessibilityIdentifier("editor.create.confirm")
             }
         }
         .padding(20)
         .frame(width: 460)
+        .workspaceCanvas()
         // The controls of the window have the same height, so they line up.
         .appControlSize()
         .appError($presentedError)

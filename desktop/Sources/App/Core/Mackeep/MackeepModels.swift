@@ -46,6 +46,7 @@ struct MackeepConfig: Codable, Equatable, Sendable {
 
     /// The path of the config file.
     let configFile: String
+    var projectsFile: String?
 
     /// The main directory where the custom application configs are read.
     let customAppsDir: String?
@@ -87,6 +88,7 @@ struct MackeepConfig: Codable, Equatable, Sendable {
         case schemaVersion = "schema_version"
         case version
         case configFile = "config_file"
+        case projectsFile = "projects_file"
         case customAppsDir = "custom_apps_dir"
         case customAppsDirs = "custom_apps_dirs"
         case storage

@@ -2,45 +2,98 @@ import SwiftUI
 
 /// The root view of the application, with its three sections.
 struct RootView: View {
+    @Environment(\.workspaceTheme) private var theme
     @Environment(AppEnvironment.self) private var environment
 
     /// The section that is shown.
     @State private var selection: SidebarSection? = .applications
 
-    /// Whether the wizard of the first launch is shown.
+    @FocusState private var focusedSection: SidebarSection?
     @State private var showsOnboarding = false
 
     var body: some View {
         NavigationSplitView {
-            List(
-                SidebarSection.allCases.filter {
-                    $0 != .projects || environment.settings.projectsEnabled
-                }, selection: $selection
-            ) { section in
-                Label {
-                    Text(section.title)
-                } icon: {
-                    Image(systemName: section.systemImage)
-                }
-                .tag(section)
+            ScrollView {
+                VStack(spacing: 4) {
+                    ForEach(
+                        SidebarSection.allCases.filter {
+                            $0 != .projects || environment.settings.projectsEnabled
+                        }
+                    ) { section in
+                        Button {
+                            selection = section
+                            focusedSection = section
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: section.systemImage).frame(width: 18)
+                                    .foregroundStyle(theme.link)
+                                Text(section.title).font(.body.weight(.medium))
+                            }.padding(.horizontal, 11).frame(
+                                maxWidth: .infinity, minHeight: 38, alignment: .leading
+                            )
+                            .selectionSurface(selection == section)
+                            .contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                            .focusEffectDisabled()
+                            .focused($focusedSection, equals: section)
+                            .overlay {
+                                if focusedSection == section && focusedSection != selection {
+                                    RoundedRectangle(cornerRadius: 9).strokeBorder(
+                                        theme.link.opacity(0.6)
+                                    )
+                                    .allowsHitTesting(false)
+                                }
+                            }
+                            .accessibilityIdentifier("sidebar." + section.rawValue)
+                            .accessibilityAddTraits(selection == section ? .isSelected : [])
+                    }
+                }.padding(.horizontal, 12)
             }
-            .navigationSplitViewColumnWidth(min: 200, ideal: 220)
+            .background(WorkspaceRail())
+            .safeAreaInset(edge: .top) {
+                HStack(spacing: 8) {
+                    Image(nsImage: NSApplication.shared.applicationIconImage)
+                        .resizable().frame(width: 40, height: 40)
+                    Text("Mackeep").font(.title2.weight(.semibold))
+                    Spacer()
+                }.padding(.horizontal, 16).padding(.vertical, 12)
+            }
+            .safeAreaInset(edge: .bottom) {
+                if let volume = environment.settings.volume { VolumeSummary(volume: volume) }
+            }
+            .navigationSplitViewColumnWidth(min: 190, ideal: 212, max: 300)
         } detail: {
-            if environment.settings.isToolSupported {
-                switch selection ?? .applications {
-                case .applications:
-                    applications.disabled(environment.backup.isRunning)
-                case .projects:
-                    ProjectsView(model: environment.projects)
-                        .disabled(environment.backup.isRunning)
-                case .backup:
-                    BackupView(model: environment.backup)
-                case .settings:
-                    SettingsView(model: environment.settings)
-                        .disabled(environment.backup.isRunning)
+            Group {
+                if environment.settings.isToolSupported {
+                    switch selection ?? .applications {
+                    case .applications:
+                        applications.disabled(environment.backup.isRunning)
+                    case .projects:
+                        ProjectsView(model: environment.projects)
+                            .disabled(environment.backup.isRunning)
+                    case .backup:
+                        BackupView(model: environment.backup)
+                    case .settings:
+                        SettingsView(model: environment.settings)
+                            .disabled(environment.backup.isRunning)
+                    }
+                } else {
+                    ToolCompatibilityView(model: environment.settings)
                 }
-            } else {
-                ToolCompatibilityView(model: environment.settings)
+            }.frame(maxWidth: .infinity, maxHeight: .infinity).workspaceCanvas()
+        }
+        .tint(theme.accent)
+        .toolbar {
+            if selection == .applications || selection == .projects {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        selection = .backup
+                    } label: {
+                        Label(
+                            L10n.string("backup.command.backup"),
+                            systemImage: "clock.arrow.circlepath")
+                    }.labelStyle(.titleAndIcon).buttonStyle(WorkspaceButton(primary: true))
+                }
             }
         }
         .task(id: environment.settings.isToolSupported) {
@@ -53,6 +106,9 @@ struct RootView: View {
             if environment.settings.projectsEnabled && environment.settings.isToolSupported {
                 await environment.projects.load()
             }
+        }
+        .onChange(of: selection) { _, newValue in
+            if focusedSection != nil { focusedSection = newValue }
         }
         .onChange(of: environment.settings.projectsEnabled) { _, enabled in
             if !enabled, selection == .projects { selection = .applications }
@@ -73,12 +129,11 @@ struct RootView: View {
 
     /// The list of the applications and their details.
     private var applications: some View {
-        HStack(spacing: 0) {
+        WorkspaceSplit {
             ApplicationsView(model: environment.applications)
-                .frame(minWidth: 360, idealWidth: 460, maxWidth: 560)
-            Divider()
+        } detail: {
             detail
-                .frame(minWidth: 320, maxWidth: .infinity)
+
         }
     }
 
@@ -89,7 +144,7 @@ struct RootView: View {
             ApplicationDetailView(
                 application: application,
                 model: environment.applications
-            )
+            ).id(application.name)
         } else {
             ContentUnavailableView {
                 Label {

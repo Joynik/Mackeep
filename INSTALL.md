@@ -27,9 +27,20 @@ Install the desktop application with Homebrew:
 brew install joynik/tap/mackeep
 ```
 
-It requires macOS 15+ on Apple Silicon and the CLI installed separately as shown above. If
-installing manually, download `Mackeep-<version>-macos-arm64.dmg` from the releases page and drag
-`Mackeep.app` into Applications. See the desktop guide below if the CLI is not detected.
+Desktop requires macOS 15+ on Apple Silicon. Releases after 0.29.0 include their own CLI. Desktop
+always uses the bundled copy. Upgrading Desktop replaces both components together. The standalone
+CLI remains available for macOS and Linux.
+
+Homebrew links `mackeep-cli` to the bundled executable. If you already use the CLI formula, you can
+keep it for independent terminal updates. To switch the terminal command to Desktop, run
+`brew unlink mackeep-cli` before installing or upgrading the cask. If the cask is already installed,
+run `brew reinstall --cask mackeep` after unlinking. Check with `which -a mackeep-cli`.
+
+For manual installation, drag `Mackeep.app` from the DMG into Applications. To use it from a shell,
+open Settings → Advanced → Install CLI for Terminal. This creates `~/.local/bin/mackeep-cli` without
+replacing existing commands. If needed, add `export PATH="$HOME/.local/bin:$PATH"` to your shell
+profile and open a new terminal. Keep the app in the same location for updates. When removing the
+app manually, remove the link only if it still points into Mackeep.app.
 
 Release builds are signed ad-hoc and are not notarized. macOS may require explicit approval to open
 a downloaded build. See the [desktop guide](desktop/README.md) for behavior and build instructions.

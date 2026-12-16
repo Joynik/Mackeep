@@ -33,18 +33,16 @@ final class SettingsModel {
     /// The path of the config file of Mackeep.
     private(set) var configFilePath: String = ""
 
-    var projectsFilePath: String {
-        configFilePath.isEmpty ? "" : configFilePath + ".projects.json"
-    }
+    private(set) var projectsFilePath = ""
 
     /// The directory where the custom application configs are read.
     private(set) var customAppsDir: String = ""
 
-    /// False when a fresh CLI configuration has no chosen storage yet.
-    private(set) var storageIsConfigured: Bool = true
-
-    /// The folder where the backup is written, as the tool of Mackeep sees it.
-    private(set) var resolvedBackupDirectory: String = ""
+    private(set) var storageAvailable = false
+    private(set) var checkingStorage = false
+    private(set) var resolvedBackupDirectory = ""
+    private(set) var volume: StorageVolume?
+    private var storageRefresh: Task<Void, Never>?
 
     /// The path of the binary of Mackeep.
     private(set) var mackeepPath: String = ""
@@ -103,6 +101,9 @@ final class SettingsModel {
             return L10n.string(
                 mackeepPath.isEmpty ? "onboarding.tool.help" : "settings.tool.checking")
         }
+        if mackeepPath == MackeepDiscovery.bundledPath && !isToolSupported {
+            return L10n.string("onboarding.tool.help")
+        }
         guard !desktopVersion.isEmpty, !mackeepVersion.isEmpty else {
             return L10n.string("settings.tool.versionUnknown")
         }
@@ -151,20 +152,9 @@ final class SettingsModel {
     /// The tool of Mackeep knows the real path of the storage, it is used
     /// when it is known. Otherwise the folder is counted by the settings.
     var backupDirectory: String {
-        if !storageIsConfigured { return "—" }
-        if !resolvedBackupDirectory.isEmpty {
-            return resolvedBackupDirectory
-        }
-
-        let base: String
-        switch engine {
-        case .fileSystem:
-            base = storagePath.isEmpty ? EditorPath.homeDirectory.path : storagePath
-        default:
-            base = engine.standardPath ?? EditorPath.homeDirectory.path
-        }
-
-        return (base as NSString).appendingPathComponent(directory)
+        if !resolvedBackupDirectory.isEmpty { return resolvedBackupDirectory }
+        guard engine == .fileSystem, !storagePath.isEmpty else { return "—" }
+        return (storagePath as NSString).appendingPathComponent(directory)
     }
 
     /// Read the configuration of Mackeep.
@@ -266,14 +256,14 @@ final class SettingsModel {
         }
 
         configFilePath = config.configFile
+        projectsFilePath = config.projectsFile ?? config.configFile + ".projects.json"
         customAppsDir = config.customAppsDir ?? config.customAppsDirs.first ?? ""
         projectsEnabled = config.projectsEnabled ?? false
         allowExternalPaths = config.allowExternalPaths ?? false
         supportsExternalPaths = config.allowExternalPaths != nil
         globalExclude = config.globalExclude
         configErrors = config.errors ?? []
-        storageIsConfigured = config.storageConfigured ?? true
-        resolvedBackupDirectory = config.storage.resolvedBackupDir
+        resolveStorage(config.storage)
 
         let raw: String = config.storage.engine
         if let engine: StorageEngine = StorageEngine(rawValue: raw) {
@@ -283,6 +273,8 @@ final class SettingsModel {
 
         if engine == .fileSystem {
             storagePath = config.storage.path
+        } else if let path = result.document?.value(forKey: "path", inSection: "storage") {
+            storagePath = path
         }
         if let document: INIDocument = result.document {
             mainConfig = MainConfig(url: url, document: document)
@@ -310,9 +302,14 @@ final class SettingsModel {
 
         do {
             try mainConfig.save()
+            let changed =
+                savedValues?.engine != engine || savedValues?.storagePath != storagePath
+                || savedValues?.directory != directory
             savedValues = currentValues
-            resolvedBackupDirectory = ""
-            storageIsConfigured = engine == .fileSystem ? !storagePath.isEmpty : engine.isAvailable
+            if changed {
+                resolveStorage(nil)
+                refreshStorage()
+            }
         } catch {
             if let savedValues {
                 engine = savedValues.engine
@@ -352,4 +349,52 @@ final class SettingsModel {
     func removeGlobalExclude(_ pattern: String) {
         globalExclude.removeAll { $0 == pattern }
     }
+}
+
+extension SettingsModel {
+    /// The CLI resolves provider accounts. Never infer the target from a provider name.
+    func refreshStorage() {
+        guard let command, hasLoaded, !isLoading else { return }
+        storageRefresh?.cancel()
+        checkingStorage = true
+        storageRefresh = Task {
+            do {
+                let result = try await Task.detached(priority: .utility) {
+                    try command.runJSON(["--json", "config"], as: MackeepConfig.self)
+                }.value
+                guard !Task.isCancelled else { return }
+                configErrors = result.errors ?? []
+                projectsFilePath = result.projectsFile ?? result.configFile + ".projects.json"
+                resolveStorage(result.storage)
+            } catch {
+                guard !Task.isCancelled else { return }
+                configErrors = [error.localizedDescription]
+                resolveStorage(nil)
+            }
+        }
+    }
+
+    private func resolveStorage(_ storage: MackeepStorage?) {
+        storageRefresh?.cancel()
+        checkingStorage = false
+        storageAvailable = false
+        volume = nil
+        resolvedBackupDirectory = ""
+        guard let storage, storage.engine != StorageEngine.unconfigured.rawValue,
+            !storage.path.isEmpty
+        else { return }
+        checkingStorage = true
+        let path = storage.path
+        resolvedBackupDirectory = storage.resolvedBackupDir
+        storageRefresh = Task {
+            let result = await Task.detached(priority: .utility) { () -> (Bool, StorageVolume?) in
+                StorageVolume.inspect(path)
+            }.value
+            guard !Task.isCancelled else { return }
+            checkingStorage = false
+            storageAvailable = result.0
+            volume = result.1
+        }
+    }
+
 }

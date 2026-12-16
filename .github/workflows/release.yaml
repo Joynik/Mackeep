@@ -58,19 +58,7 @@ jobs:
 
       - name: Build the binary
         run: |
-          uv build --wheel
-          uv venv .build-venv
-          uv pip install --python .build-venv/bin/python dist/*.whl nuitka
-          .build-venv/bin/python -m nuitka --standalone \
-            --output-filename=mackeep-cli \
-            --include-package=mackeep \
-            --include-package-data=mackeep \
-            --include-distribution-metadata=mackeep-cli \
-            --assume-yes-for-downloads \
-            --output-dir=dist-bin \
-            src/mackeep_cli/__main__.py
-          rm -rf dist-bin/mackeep-cli
-          mv dist-bin/__main__.dist dist-bin/mackeep-cli
+          make binary
 
       - name: Sign the binary
         if: runner.os == 'macOS'
@@ -130,7 +118,7 @@ jobs:
           path: dist/*.tar.gz
 
   desktop:
-    needs: verify
+    needs: build
     if: startsWith(github.ref, 'refs/tags/')
     timeout-minutes: 60
     # The image with the newest Xcode is used: an application built with an
@@ -171,13 +159,21 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: mackeep-cli-macos-arm64
+          path: dist-bin
+
+      - name: Extract the tested macOS CLI
+        run: tar -xzf "dist-bin/mackeep-cli-$GITHUB_REF_NAME-macos-arm64.tar.gz" -C dist-bin
+
       - name: Build and package the application
         working-directory: desktop
         env:
           # There is no certificate of the developer on the runner, so the
           # application is signed ad-hoc
           XCODEBUILD_FLAGS: "CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="
-        run: make package
+        run: make package MACKEEP_PREBUILT_CLI=1
 
       - name: Check the disk image
         run: |
@@ -189,6 +185,9 @@ jobs:
           hdiutil attach "$IMAGE" -mountpoint "$MOUNT_DIR" -nobrowse
           trap 'hdiutil detach "$MOUNT_DIR"' EXIT
           codesign --verify --verbose "$MOUNT_DIR/Mackeep.app"
+          CLI="$MOUNT_DIR/Mackeep.app/Contents/Resources/mackeep-cli/mackeep-cli"
+          codesign --verify --verbose "$CLI"
+          test "$("$CLI" --version)" = "Mackeep $VERSION"
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" \
             "$MOUNT_DIR/Mackeep.app/Contents/Info.plist"
 

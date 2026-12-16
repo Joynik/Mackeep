@@ -137,7 +137,7 @@ matching desktop handling. Existing field names remain part of the public contra
 
 ## Desktop integration
 
-The app discovers a separately installed CLI, reads capabilities, and uses JSON models to drive
+The release app opens its bundled CLI, reads capabilities, and uses JSON models to drive
 Applications, Backup/Restore, Editor, and Settings. Built-in definitions are read-only in the editor
 until copied into custom configuration. Application selection is written off the main thread;
 operations wait for pending saves before reading it.

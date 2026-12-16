@@ -34,43 +34,32 @@ enum StorageEngine: String, CaseIterable, Identifiable, Codable {
             return L10n.string("settings.storage.fileSystem")
         }
     }
+}
 
-    /// The standard folder of the engine, when it has one.
-    var standardPath: String? {
-        let home: URL = URL(fileURLWithPath: EditorPath.homeDirectory.path)
-        switch self {
-        case .dropbox:
-            return home.appendingPathComponent("Dropbox").path
-        case .googleDrive:
-            return home.appendingPathComponent("Library/CloudStorage").path
-        case .iCloud:
-            return home.appendingPathComponent(
-                "Library/Mobile Documents/com~apple~CloudDocs"
-            ).path
-        case .fileSystem, .unconfigured:
-            return nil
-        }
-    }
-
-    /// Whether the storage of the engine is available on this Mac.
-    var isAvailable: Bool {
-        switch self {
-        case .fileSystem:
-            return true
-        case .googleDrive:
-            // The folder of Google Drive has a suffix that changes
-            guard let path: String = standardPath else { return false }
-            let contents: [String] =
-                (try? FileManager.default.contentsOfDirectory(
-                    atPath: path
-                )) ?? []
-            return contents.contains { $0.hasPrefix("GoogleDrive") }
-        default:
-            guard let path: String = standardPath else { return false }
-            var isDirectory: ObjCBool = false
-            return FileManager.default.fileExists(
-                atPath: path,
-                isDirectory: &isDirectory
+extension SettingsModel {
+    struct StorageVolume: Sendable {
+        let name: String
+        let total: Int
+        let free: Int
+        static func inspect(_ path: String) -> (Bool, StorageVolume?) {
+            let manager = FileManager.default
+            var folder: ObjCBool = false
+            guard manager.fileExists(atPath: path, isDirectory: &folder), folder.boolValue,
+                manager.isWritableFile(atPath: path)
+            else { return (false, nil) }
+            let url = URL(fileURLWithPath: path)
+            guard
+                let values = try? url.resourceValues(forKeys: [
+                    .volumeTotalCapacityKey, .volumeAvailableCapacityKey, .volumeNameKey
+                ]),
+                let total = values.volumeTotalCapacity, total > 0,
+                let free = values.volumeAvailableCapacity
+            else { return (true, nil) }
+            return (
+                true,
+                StorageVolume(
+                    name: values.volumeName ?? url.lastPathComponent,
+                    total: total, free: free)
             )
         }
     }

@@ -126,6 +126,10 @@ extension BackupModel {
         }
         var cancellableCommand = command
         cancellableCommand.cancellation = token
+        if name == "backup", !config.storage.exists, !config.storage.resolvedBackupDir.isEmpty {
+            cancellableCommand.environment["MACKEEP_CREATE_BACKUP_DIRECTORY"] =
+                config.storage.resolvedBackupDir
+        }
         let result = await Task.detached {
             Self.execute(
                 command: cancellableCommand, arguments: arguments, allowEmpty: allowEmpty,

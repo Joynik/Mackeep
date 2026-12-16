@@ -201,16 +201,36 @@ final class MackeepCommandTests: XCTestCase {
         XCTAssertFalse(MackeepDiscovery.isExecutable("/does/not/exist"))
     }
 
-    func testTheManualPathOfTheBinaryHasThePriority() throws {
-        let path: String = try makeTool("#!/bin/sh\necho ok\n")
-
-        XCTAssertEqual(MackeepDiscovery.find(manualPath: path), path)
-        // An unknown path falls back to the known directories
-        XCTAssertNotEqual(
-            MackeepDiscovery.find(manualPath: "/does/not/exist/mackeep-cli"),
-            "/does/not/exist/mackeep-cli"
-        )
+    func testBundleTakesPriorityAndReleaseNeverFallsBack() throws {
+        let external = try makeTool("#!/bin/sh\necho external\n")
+        let bundled = directory.appendingPathComponent("embedded").path
+        XCTAssertNil(MackeepDiscovery.find(bundled: bundled))
+        XCTAssertEqual(
+            MackeepDiscovery.find(bundled: bundled, fallback: [directory.path]), external)
+        try FileManager.default.copyItem(atPath: external, toPath: bundled)
+        XCTAssertEqual(MackeepDiscovery.find(bundled: bundled, fallback: [directory.path]), bundled)
     }
+
+    func testLinkSurvivesReplacementAndDoesNotOverwriteOtherCommands() throws {
+        let source = URL(fileURLWithPath: try makeTool("#!/bin/sh\necho old\n"))
+        let bin = directory.appendingPathComponent("bin")
+        let installer = TerminalLink(source: source, directories: [bin])
+        let link = try installer.install()
+        XCTAssertEqual(try installer.install(), link)
+        _ = try makeTool("#!/bin/sh\necho new\n")
+        XCTAssertEqual(try String(contentsOf: link, encoding: .utf8), "#!/bin/sh\necho new\n")
+        try FileManager.default.removeItem(at: link)
+        try "other".write(to: link, atomically: true, encoding: .utf8)
+        _ = try installer.install()
+        XCTAssertEqual(try String(contentsOf: link, encoding: .utf8), "other")
+        try FileManager.default.removeItem(at: link)
+        try FileManager.default.createSymbolicLink(
+            atPath: link.path, withDestinationPath: "missing")
+        _ = try installer.install()
+        XCTAssertEqual(
+            try FileManager.default.destinationOfSymbolicLink(atPath: link.path), "missing")
+    }
+
     func testBothPipesAreDrainedWithoutDeadlock() throws {
         let path = try makeTool("#!/bin/sh\nhead -c 262144 /dev/zero >&2\necho ok\n")
         XCTAssertEqual(

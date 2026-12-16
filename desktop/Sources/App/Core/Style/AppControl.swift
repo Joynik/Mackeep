@@ -39,19 +39,7 @@ private struct AppFieldFrame: ViewModifier {
             .padding(.horizontal, AppControl.fieldInset)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: AppControl.height)
-            .background {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color(nsColor: .controlBackgroundColor))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(
-                                isFocused
-                                    ? Color.accentColor.opacity(0.7)
-                                    : Color(nsColor: .separatorColor),
-                                lineWidth: 1
-                            )
-                    }
-            }
+            .inputSurface(focused: isFocused)
     }
 }
 
@@ -157,16 +145,23 @@ struct LeadingTextField: NSViewRepresentable {
 }
 
 extension LeadingTextField {
-    func appFieldStyle() -> some View { StyledLeadingTextField(field: self) }
+    func appFieldStyle(search: Bool = false) -> some View {
+        StyledLeadingTextField(field: self, search: search)
+    }
 
     private struct StyledLeadingTextField: View {
+        @Environment(\.workspaceTheme) private var theme
         var field: LeadingTextField
+        let search: Bool
         @State private var isFocused = false
 
         var body: some View {
             var field = field
             field._isFocused = $isFocused
-            return field.modifier(AppFieldFrame(isFocused: isFocused))
+            return HStack(spacing: 6) {
+                if search { Image(systemName: "magnifyingglass").foregroundStyle(theme.muted) }
+                field
+            }.modifier(AppFieldFrame(isFocused: isFocused))
         }
     }
 }
@@ -188,6 +183,7 @@ private final class FocusReportingTextField: NSTextField {
 
 /// A field label whose hint is available on hover and on click.
 struct FieldInfoLabel: View {
+    @Environment(\.workspaceTheme) private var theme
     let title: String
     let hint: String
     var iconOnly = false
@@ -202,7 +198,7 @@ struct FieldInfoLabel: View {
                 Image(systemName: "info.circle")
             }
             .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(theme.muted)
             .accessibilityLabel(title)
             .help(hint)
             .popover(isPresented: $showsHint) {

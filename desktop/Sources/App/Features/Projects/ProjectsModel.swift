@@ -48,6 +48,10 @@ final class ProjectsModel {
 
     var selectedProject: MackeepProject? { projects.first { $0.id == selection } }
 
+    func loadIfNeeded() async {
+        if !hasLoaded { await load() }
+    }
+
     func load() async {
         guard let command, !isWorking, refreshID == nil else { return }
         let request = UUID()
@@ -63,6 +67,7 @@ final class ProjectsModel {
             let updated = try await Self.run(command, ["projects", "list"])
             guard refreshID == request else { return }
             if updated != projects { projects = updated }
+            if selectedProject == nil { selection = visibleProjects.first?.id }
             hasLoaded = true
         } catch {
             if refreshID == request { present(error) }

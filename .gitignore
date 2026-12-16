@@ -84,5 +84,7 @@ htmlcov/
 # Local verification logs and artifacts
 /logs/
 /artifacts/
+/dist-bin/
+/.build-venv/
 
 # </user>

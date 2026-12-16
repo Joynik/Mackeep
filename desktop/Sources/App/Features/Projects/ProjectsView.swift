@@ -2,19 +2,19 @@ import SwiftUI
 
 /// The Applications layout, backed by the independent project list.
 struct ProjectsView: View {
+    @Environment(\.workspaceTheme) private var theme
     @Bindable var model: ProjectsModel
     @State private var editing: MackeepProject?
     @State private var deleting: MackeepProject?
 
     var body: some View {
-        HStack(spacing: 0) {
+        WorkspaceSplit {
             VStack(spacing: 0) {
                 toolbar
                 Divider()
                 list
             }
-            .frame(minWidth: 360, idealWidth: 460, maxWidth: 560)
-            Divider()
+        } detail: {
             Group {
                 if let project = model.selectedProject {
                     ProjectDetailView(
@@ -28,10 +28,10 @@ struct ProjectsView: View {
                     }
                 }
             }
-            .frame(minWidth: 320, maxWidth: .infinity)
+
         }
         .navigationTitle(L10n.string("section.projects.title"))
-        .task { await model.load() }
+        .task { await model.loadIfNeeded() }
         .disabled(model.isWorking)
         .overlay { if model.isWorking { ProgressView() } }
         .sheet(item: $editing) { project in
@@ -60,46 +60,25 @@ struct ProjectsView: View {
     }
 
     private var toolbar: some View {
-        VStack(spacing: 13) {
-            HStack(spacing: 8) {
-                LeadingTextField(
-                    text: $model.search,
-                    placeholder: L10n.string("projects.search")
+        BrowserTools(
+            search: $model.search, placeholder: L10n.string("projects.search"),
+            filter: L10n.string("projects.filter") + " · " + model.filter.title,
+            active: model.filter != .all, selection: $model.filter,
+            options: ProjectsModel.Filter.allCases, title: \.title
+        ) {
+            Button {
+                editing = MackeepProject()
+            } label: {
+                Label(
+                    L10n.string("applications.create.add"),
+                    systemImage: "plus"
                 )
-                .appFieldStyle()
-                .frame(maxWidth: .infinity)
-                .accessibilityLabel(L10n.string("projects.search"))
-
-                Picker("", selection: $model.filter) {
-                    ForEach(ProjectsModel.Filter.allCases) { filter in
-                        Text(filter.title).tag(filter)
-                    }
-                }
-                .pickerStyle(.menu)
-                .frame(width: 200)
-                // The menu of macOS has a big padding inside, it is taken
-                // away, so the filter stands right next to the search
-                .padding(.leading, -32)
-                .accessibilityLabel(L10n.string("projects.filter"))
             }
-            HStack(spacing: 12) {
-                Button {
-                    editing = MackeepProject()
-                } label: {
-                    Label(
-                        L10n.string("applications.create.add"),
-                        systemImage: "plus.square"
-                    )
-                }
-                .help(L10n.string("applications.create.add"))
-                .accessibilityIdentifier("projects.create.button")
+            .buttonStyle(WorkspaceButton(primary: true, compact: true))
+            .help(L10n.string("applications.create.add"))
+            .accessibilityIdentifier("projects.create.button")
 
-                Spacer(minLength: 8)
-            }
         }
-        // The controls of the panel have the same height, so they line up.
-        .appControlSize()
-        .padding(12)
     }
 
     private var list: some View {
@@ -116,13 +95,18 @@ struct ProjectsView: View {
                                 })
                         )
                         .labelsHidden()
-                        .appSwitchSize()
+                        .toggleStyle(.checkbox)
                         .accessibilityLabel(L10n.string("projects.include"))
+                        Image(systemName: "folder.fill").font(.title2).foregroundStyle(
+                            model.selection == project.id ? theme.text : theme.link)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(project.name).font(.body)
                             Text(project.root)
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(
+                                    model.selection == project.id
+                                        ? theme.text : theme.muted
+                                )
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                         }
@@ -130,7 +114,9 @@ struct ProjectsView: View {
                         .contentShape(Rectangle())
                         .onTapGesture(count: 2) { editing = project }
                     }
-                    .padding(.vertical, 2)
+                    .padding(.vertical, 9)
+                    .browserSelection(model.selection == project.id)
+                    .listRowSeparator(.hidden)
                     .tag(project.id)
                     .contextMenu {
                         Button(L10n.string("applications.edit")) { editing = project }
@@ -148,6 +134,8 @@ struct ProjectsView: View {
             }
         }
         .listStyle(.inset)
+        .scrollContentBackground(.hidden)
+        .background(theme.panel)
     }
 
     private func copySelected() {

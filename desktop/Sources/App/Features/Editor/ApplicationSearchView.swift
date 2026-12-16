@@ -5,6 +5,7 @@ import SwiftUI
 /// The folders of the application are searched, the files and the folders
 /// that are found can be added to the application.
 struct ApplicationSearchView: View {
+    @Environment(\.workspaceTheme) private var theme
     /// The model of the search.
     @Bindable var model: ApplicationSearchModel
 
@@ -37,7 +38,7 @@ struct ApplicationSearchView: View {
             } else if model.results.isEmpty {
                 Text(L10n.string("editor.search.empty"))
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.muted)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
@@ -50,7 +51,7 @@ struct ApplicationSearchView: View {
                         }
                     }
                 }
-                .background(Color(nsColor: .controlBackgroundColor))
+                .background(theme.soft)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
             }
 
@@ -60,7 +61,7 @@ struct ApplicationSearchView: View {
                 if !model.results.isEmpty {
                     Text(L10n.string("editor.search.count", model.results.count))
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(theme.muted)
                     if model.isSearching {
                         ProgressView().controlSize(.small)
                     }
@@ -74,6 +75,7 @@ struct ApplicationSearchView: View {
         }
         .padding(20)
         .frame(width: 710, height: 480)
+        .workspaceCanvas()
         // The controls of the window have the same height, so they line up.
         .appControlSize()
     }
@@ -81,12 +83,12 @@ struct ApplicationSearchView: View {
     private func resultRow(_ file: FoundFile) -> some View {
         HStack(spacing: 10) {
             Image(systemName: file.isDirectory ? "folder.fill" : "doc")
-                .foregroundStyle(file.isDirectory ? Color.accentColor : Color.secondary)
+                .foregroundStyle(file.isDirectory ? theme.link : theme.muted)
                 .frame(width: 18)
 
             Text(file.isXDG ? "XDG" : "HOME")
                 .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(theme.muted)
                 .frame(width: 36, alignment: .leading)
 
             Text(file.relativePath)
@@ -98,7 +100,7 @@ struct ApplicationSearchView: View {
 
             Text(file.sizeText)
                 .font(.callout.monospacedDigit())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(theme.muted)
                 .fixedSize()
 
             resultActions(file)
@@ -112,7 +114,7 @@ struct ApplicationSearchView: View {
     private func resultActions(_ file: FoundFile) -> some View {
         if model.isKnown(file) {
             Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.tint)
+                .foregroundStyle(theme.link)
                 .help(L10n.string("editor.search.added"))
         } else {
             HStack(spacing: 4) {
@@ -124,7 +126,7 @@ struct ApplicationSearchView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.tint)
+                .foregroundStyle(theme.link)
                 .help(L10n.string("editor.search.add"))
 
                 Button {

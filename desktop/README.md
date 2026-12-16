@@ -1,8 +1,8 @@
 # Mackeep desktop
 
 Native SwiftUI front-end for macOS 15+ on Apple Silicon. Install with
-`brew install joynik/tap/mackeep`; the CLI is installed separately. See the
-[installation guide](../INSTALL.md) for CLI setup and manual disk images.
+`brew install joynik/tap/mackeep`; the CLI is included. See the [installation guide](../INSTALL.md)
+for CLI setup and manual disk images.
 
 ## What it controls
 
@@ -28,17 +28,13 @@ Backup configuration lives in the same INI files as the CLI (`~/.mackeep.cfg`, `
 or the locations reported by CLI configuration). Language, appearance, and onboarding state are
 desktop preferences in `UserDefaults`.
 
-The CLI is installed separately. At launch the app searches, in order, `/opt/homebrew/bin`,
-`/usr/local/bin`, `/usr/bin`, and `/bin`, trying `mackeep-cli` then `mackeep` in each. It does not
-search the shell's arbitrary `PATH` and currently has no executable-path picker. Settings shows the
-detected path. If discovery fails, install the CLI in a supported location and reopen the app.
+Release builds use only the CLI in `Mackeep.app/Contents/Resources/mackeep-cli/`. Desktop checks the
+version and JSON capabilities before enabling operations. Reinstall the application if the bundled
+CLI is missing or incompatible. Debug builds can also use a standalone CLI in the standard Homebrew
+or system directories. The About panel shows both versions.
 
-The release version relationship is described in [the release guide](../doc/release.md). The desktop
-currently uses JSON schema 4. If versions differ, operations are blocked with a message identifying
-which component needs updating. Use **Check again** after updating the CLI; restart the desktop
-application after updating it. Security controls depending on new CLI fields are disabled with older
-tools that do not advertise them. See the [CLI reference](../doc/README.md) for replacement,
-cleanup, exclusions, and external-path behavior.
+See the [CLI reference](../doc/README.md) for replacement, cleanup, exclusions, and external-path
+behavior.
 
 Selection saves finish before preview or execution; a failed save restores the persisted checkboxes
 and prevents that operation. Editing an application does not enable it. Restore confirmation
@@ -107,9 +103,9 @@ For a local ad-hoc Release build:
 make release XCODEBUILD_FLAGS="CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="
 ```
 
-Here `make release` only builds the desktop app. The **repository-root** `make release` publishes a
-project release. See [release instructions](../doc/release.md). `make clean` removes the generated
-Xcode project and build products.
+Here `make release` builds the CLI and embeds it in the desktop app. The **repository-root**
+`make release` publishes a project release. See [release instructions](../doc/release.md).
+`make clean` removes the generated Xcode project and build products.
 
 ## Source layout and localization
 

@@ -96,6 +96,14 @@ jobs:
             cask.scan(/^  sha256 "[0-9a-f]{64}"$/).length == 1
           cask.sub!(/^  sha256 "[0-9a-f]{64}"$/, %(  sha256 "#{checksums.fetch(desktop_name)}"))
 
+          # Older disk images do not include the CLI.
+          if Gem::Version.new(version) > Gem::Version.new("0.29.0")
+            binary = '  binary "#{appdir}/Mackeep.app/Contents/Resources/mackeep-cli/mackeep-cli"'
+            unless cask.lines.map(&:chomp).include?(binary)
+              abort "Unexpected Mackeep cask" unless cask.sub!(/^  app "Mackeep[.]app"$/) { |app| "#{app}\n#{binary}" }
+            end
+          end
+
           File.write(formula_file, formula)
           File.write(cask_file, cask)
           RUBY

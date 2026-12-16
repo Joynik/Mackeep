@@ -397,3 +397,60 @@ def test_unindexed_project_snapshot(home, project):
         profile.copy_files_to_mackeep_folder()
     assert (folder / "src").read_text() == "retained"
     assert local.read_text() == "local"
+
+
+def test_legacy_project_file_migrates_only_on_save(home, project, monkeypatch, capsys):
+    import json
+
+    store = ProjectStore(str(home / ".mackeep.cfg"))
+    new = home / ".mackeep-project.json"
+    old = home / ".mackeep.cfg.projects.json"
+    assert store.path == new
+    original = json.dumps([project])
+    old.write_text(original)
+    assert store.load() == [project]
+    assert cli(monkeypatch, capsys, "config")[1][0]["projects_file"] == str(old)
+    assert not new.exists()
+    renamed = {**project, "name": "Updated"}
+    store.update(renamed)
+    assert not old.exists()
+    assert store.path == new
+    assert store.load() == [renamed]
+    assert (home / ".mackeep-project.json.bak").read_text() == original
+    assert cli(monkeypatch, capsys, "config")[1][0]["projects_file"] == str(new)
+
+
+def test_project_file_conflict_preserves_both_files(home, project):
+    store = ProjectStore(str(home / ".mackeep.cfg"))
+    store.update(project)
+    original = store.path.read_bytes()
+    legacy = home / ".mackeep.cfg.projects.json"
+    legacy.write_text("[]")
+    with pytest.raises(ConfigError, match="Both project files"):
+        store.update(None, project["id"])
+    assert store.path.read_bytes() == original
+    assert legacy.read_text() == "[]"
+
+
+def test_custom_config_project_files_do_not_collide(home, project):
+    store = ProjectStore(str(home / "personal.cfg"))
+    store.update(project)
+    assert store.path == home / "personal.cfg.projects.json"
+    assert ProjectStore(str(home / ".mackeep.cfg")).load() == []
+
+
+def test_project_migration_failure_keeps_legacy_file(home, project):
+    import json
+
+    store = ProjectStore(str(home / ".mackeep.cfg"))
+    old = home / ".mackeep.cfg.projects.json"
+    old.write_text(json.dumps([project]))
+    (home / ".mackeep-project.json.bak").mkdir()
+    with pytest.raises(IsADirectoryError):
+        store.update(None, project["id"])
+    assert not (home / ".mackeep-project.json").exists()
+    assert store.load() == [project]
+
+
+def test_xdg_project_file_is_distinct(home):
+    assert ProjectStore(str(home / "mackeep.cfg")).path == home / "mackeep-project.json"

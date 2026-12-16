@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The list of the paths of an application.
 struct PathEditorView: View {
+    @Environment(\.workspaceTheme) private var theme
     /// The title of the list.
     let title: String
 
@@ -84,7 +85,7 @@ struct PathEditorView: View {
             if paths.isEmpty {
                 Text(L10n.string("editor.paths.empty"))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.muted)
             } else {
                 ForEach(paths.filter { !isNested($0) }) { path in
                     HStack(spacing: 8) {
@@ -96,7 +97,7 @@ struct PathEditorView: View {
                                 ? (path.url.hasDirectoryPath ? "folder" : "doc")
                                 : "questionmark.folder"
                         )
-                        .foregroundStyle(path.exists ? Color.secondary : Color.orange)
+                        .foregroundStyle(path.exists ? theme.muted : Color.orange)
                         pathText(path.path)
                         Spacer(minLength: 8)
                         Button {
@@ -105,7 +106,7 @@ struct PathEditorView: View {
                             Image(systemName: "minus.circle")
                         }
                         .buttonStyle(.plain)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(theme.muted)
                         .help(L10n.string("editor.paths.remove"))
                     }
                     if scanFolder(path) {
@@ -137,6 +138,7 @@ struct PathEditorView: View {
                     Button(L10n.string("editor.paths.add")) {
                         add()
                     }
+                    .buttonStyle(WorkspaceButton(primary: true))
                     .disabled(newPath.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }

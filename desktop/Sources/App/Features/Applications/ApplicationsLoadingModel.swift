@@ -75,7 +75,8 @@ extension ApplicationsModel {
         if let url: URL = result.configURL, let document: INIDocument = result.configDocument {
             setConfig(MainConfig(url: url, document: document))
         }
-        sizeTask?.cancel()
+        if selectedApplication == nil { selection = visibleApplications.first?.name }
+        sizeGeneration += 1
         sizes = [:]
     }
 }

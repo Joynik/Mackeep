@@ -65,6 +65,7 @@ final class SettingsModelTests: XCTestCase {
                   "schema_version": 4,
                   "version": "0.15.1",
                   "config_file": "\(self.directory.path)/.mackeep.cfg",
+                  "projects_file": "\(self.directory.path)/.mackeep-project.json",
                   "custom_apps_dir": "/Users/user/.mackeep",
                   "custom_apps_dirs": ["/Users/user/.mackeep"],
                   "storage": {
@@ -91,7 +92,8 @@ final class SettingsModelTests: XCTestCase {
         model.load()
         try await waitForTheSettings(model)
         XCTAssertTrue(model.projectsEnabled)
-        let definitions = directory.appendingPathComponent(".mackeep.cfg.projects.json")
+        let definitions = directory.appendingPathComponent(".mackeep-project.json")
+        XCTAssertEqual(model.projectsFilePath, definitions.path)
         let original = Data("retained project definitions".utf8)
         try original.write(to: definitions)
         model.projectsEnabled = false
@@ -180,9 +182,7 @@ final class SettingsModelTests: XCTestCase {
         )
 
         model.engine = .dropbox
-        XCTAssertTrue(
-            model.backupDirectory.hasSuffix("/Dropbox/Mackeep")
-        )
+        XCTAssertEqual(model.backupDirectory, "—")
     }
 
     func testTheVersionIsTakenFromTheCapabilities() {
@@ -214,16 +214,15 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertTrue(model.globalExclude.isEmpty)
     }
 
-    func testTheAvailabilityOfTheStorage() {
-        XCTAssertTrue(StorageEngine.fileSystem.isAvailable)
-
-        // The folder of Dropbox is not there on a Mac without Dropbox
-        let home: String = EditorPath.homeDirectory.path
-        XCTAssertFalse(
-            StorageEngine.dropbox.isAvailable
-                && !FileManager.default.fileExists(
-                    atPath: (home as NSString).appendingPathComponent("Dropbox")
-                )
-        )
+    func testStorageUsesTheAccountPathReportedByTheCLI() async throws {
+        let command = try makeConfig(engine: "google_drive", path: directory.path)
+        let model = SettingsModel(command: command, capabilities: nil)
+        model.load()
+        try await waitForTheSettings(model)
+        for _ in 0..<100 where !model.storageAvailable {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertTrue(model.storageAvailable)
+        XCTAssertEqual(model.backupDirectory, directory.path + "/Mackeep")
     }
 }

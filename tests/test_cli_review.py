@@ -329,3 +329,87 @@ def test_copy_immutable_file_keeps_source_flags_and_clears_only_backup(home):
         assert (root / "app").read_bytes() == b"protected configuration"
     finally:
         os.chflags(source, 0)
+
+
+def test_tree_entries_preserve_empty_folders_and_never_follow_links(tmp_path):
+    from mackeep.backupstate import tree_entries
+
+    root = tmp_path / "tree"
+    (root / "folder" / "empty").mkdir(parents=True)
+    (root / "folder" / "data").write_text("file")
+    (root / "loop").symlink_to(root)
+    (root / "broken").symlink_to(tmp_path / "absent")
+    entries = list(tree_entries(str(root)))
+    assert entries[-1] == ("", False)
+    assert entries.index(("folder", False)) > entries.index(("folder/data", True))
+    assert {name for name, leaf in entries if leaf} == {
+        "folder/data",
+        "folder/empty",
+        "loop",
+        "broken",
+    }
+    assert list(tree_entries(str(root / "loop"))) == [("", True)]
+
+
+@pytest.mark.parametrize(
+    ("engine", "folder"),
+    [
+        ("icloud", "Library/Mobile Documents/com~apple~CloudDocs"),
+        ("dropbox", "Library/CloudStorage/Dropbox"),
+        ("google_drive", "Library/CloudStorage/GoogleDrive-test/My Drive"),
+        ("google_drive", "Library/CloudStorage/GoogleDrive-test/Мой диск"),
+        ("dropbox", "Custom Dropbox"),
+    ],
+)
+def test_cloud_storage_round_trip(home, capsys, engine, folder, monkeypatch):
+    setup(home)
+    root = home / folder
+    root.mkdir(parents=True)
+    if folder == "Custom Dropbox":
+        (home / ".dropbox").mkdir()
+        (home / ".dropbox/info.json").write_text(json.dumps({"personal": {"path": str(root)}}))
+    (home / ".mackeep.cfg").write_text(
+        f"[storage]\nengine = {engine}\n[applications_to_sync]\naudit\n"
+    )
+    assert run("--json", "config") == 0
+    result = json.loads(capsys.readouterr().out)
+    assert Path(result["storage"]["resolved_backup_dir"]) == root / "Mackeep"
+    (home / "app").write_text("original")
+    monkeypatch.setenv("MACKEEP_CREATE_BACKUP_DIRECTORY", str(root / "Mackeep"))
+    assert run("--json", "backup", "--dry-run") == 0
+    assert not (root / "Mackeep").exists()
+    assert run("--json", "backup") == 0
+    assert (root / "Mackeep/app").read_text() == "original"
+    (home / "app").write_text("changed")
+    assert run("--force", "restore") == 0
+    assert (home / "app").read_text() == "original"
+
+
+@pytest.mark.parametrize(
+    ("engine", "prefix"), [("google_drive", "GoogleDrive"), ("dropbox", "Dropbox")]
+)
+def test_multiple_cloud_accounts_require_explicit_selection(home, engine, prefix):
+    setup(home)
+    cloud = home / "Library/CloudStorage"
+    for account in ("one", "two"):
+        (cloud / f"{prefix}-{account}" / "My Drive").mkdir(parents=True)
+    (home / ".mackeep.cfg").write_text(
+        f"[storage]\nengine = {engine}\n[applications_to_sync]\naudit\n"
+    )
+    (home / "app").write_text("original")
+    assert run("--force", "backup") != 0
+    assert not list(cloud.rglob("Mackeep"))
+
+
+def test_json_folder_creation_respects_force_no(home, monkeypatch):
+    monkeypatch.setattr(utils, "FORCE_YES", False)
+    backup = setup(home)
+    (home / "app").write_text("data")
+    assert run("--json", "backup") != 0
+    monkeypatch.setenv("MACKEEP_CREATE_BACKUP_DIRECTORY", str(home / "other"))
+    assert run("--json", "backup") != 0
+    monkeypatch.setenv("MACKEEP_CREATE_BACKUP_DIRECTORY", str(backup))
+    assert run("--json", "--force-no", "backup") != 0
+    assert not backup.exists()
+    assert run("--json", "backup") == 0
+    assert (backup / "app").read_text() == "data"

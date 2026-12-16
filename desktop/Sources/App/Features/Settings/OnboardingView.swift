@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The wizard of the first launch of the application.
 struct OnboardingView: View {
+    @Environment(\.workspaceTheme) private var theme
     /// The step of the wizard.
     enum Step: Int, CaseIterable {
         /// Find the tool of the command line.
@@ -65,6 +66,7 @@ struct OnboardingView: View {
         }
         .padding(28)
         .frame(width: 560, height: 420)
+        .workspaceCanvas()
         // The controls of the window have the same height, so they line up.
         .appControlSize()
         .onAppear {
@@ -86,7 +88,7 @@ struct OnboardingView: View {
                 .font(.title2.weight(.semibold))
             Text(step.title)
                 .font(.headline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(theme.muted)
         }
     }
 
@@ -112,16 +114,16 @@ struct OnboardingView: View {
                 .foregroundStyle(.orange)
                 Text(L10n.string("onboarding.tool.help"))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.muted)
             } else if settings.isToolKnown, !settings.isToolSupported {
                 Label(
-                    L10n.string("settings.tool.oldVersion"),
+                    L10n.string("settings.tool.versionMismatch"),
                     systemImage: "exclamationmark.triangle"
                 )
                 .foregroundStyle(.orange)
-                Text(L10n.string("settings.tool.oldVersion.help"))
+                Text(settings.toolCompatibilityMessage)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.muted)
             }
         }
     }
@@ -134,17 +136,18 @@ struct OnboardingView: View {
                     Text(engine.title).tag(engine)
                 }
             }
-            .labelsHidden()
+            .workspacePicker()
+            .onChange(of: settings.engine) { settings.save() }
+            if settings.engine == .fileSystem {
+                LeadingTextField(
+                    text: $settings.storagePath,
+                    placeholder: L10n.string("settings.storage.path"),
+                    onSubmit: { settings.save() }, onEditingEnded: { settings.save() }
+                )
+                .appFieldStyle()
+            }
 
-            Label(
-                settings.engine.isAvailable
-                    ? L10n.string("settings.storage.yes")
-                    : L10n.string("settings.storage.no"),
-                systemImage: settings.engine.isAvailable
-                    ? "checkmark.circle.fill"
-                    : "xmark.circle.fill"
-            )
-            .foregroundStyle(settings.engine.isAvailable ? .green : .orange)
+            StorageStatus(model: settings)
 
             Text(settings.backupDirectory)
                 .font(.callout.monospaced())
@@ -165,11 +168,11 @@ struct OnboardingView: View {
                     Spacer()
                     if applications.isInstalled(application) {
                         Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(.tint)
+                            .foregroundStyle(theme.link)
                     }
                 }
             }
-            .frame(height: 180)
+            .frame(height: 180).scrollContentBackground(.hidden).workspaceSurface()
         }
     }
 

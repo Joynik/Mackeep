@@ -10,7 +10,7 @@ from typing import Any
 
 from .application import ApplicationProfile
 from .backupstate import BackupState
-from .config import ConfigError
+from .config import ConfigError, project_paths
 from .excludes import Matcher
 from .jsonapi import SCHEMA_VERSION
 from .locking import storage_lock
@@ -24,14 +24,22 @@ class ProjectStore:
     """Keep definitions beside the selected config, outside the application catalog."""
 
     def __init__(self, config_path: str) -> None:
-        self.path = Path(config_path).with_name(Path(config_path).name + ".projects.json")
+        self.paths = project_paths(config_path)
+
+    @property
+    def path(self) -> Path:
+        """Resolve on each access so a migration is visible to existing readers."""
+        return next((path for path in self.paths if os.path.lexists(path)), self.paths[0])
 
     def load(self) -> list[dict[str, Any]]:
         """Read all definitions without creating files."""
-        if not self.path.exists():
+        path = self.path
+        if len(self.paths) > 1 and all(os.path.lexists(candidate) for candidate in self.paths):
+            raise ConfigError(f"Both project files exist: {self.paths[0]} and {self.paths[1]}")
+        if not path.exists():
             return []
         try:
-            values = json.loads(self.path.read_text())
+            values = json.loads(path.read_text())
             if not isinstance(values, list):
                 raise ValueError("Expected a project list")
             if any(not isinstance(value, dict) or not value.get("id") for value in values):
@@ -47,7 +55,12 @@ class ProjectStore:
 
     def update(self, value: dict[str, Any] | None, identifier: str = "") -> list[dict[str, Any]]:
         """Atomically save or delete one definition, retaining existing backups."""
-        with storage_lock(str(self.path)):
+        target = self.paths[0]
+        # Use the original lock identity to serialize edits with older CLI versions.
+        with storage_lock(str(self.paths[-1])):
+            source = self.path
+            if source.is_symlink():
+                raise ConfigError("The project settings file cannot be a symlink")
             projects = self.load()
             if value is None:
                 if not any(project["id"] == identifier for project in projects):
@@ -64,21 +77,30 @@ class ProjectStore:
                 projects = [old for old in projects if old["id"] != project["id"]]
                 projects.append(project)
 
-            self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            descriptor, temporary = tempfile.mkstemp(
-                prefix=".mackeep-projects-", dir=self.path.parent
-            )
+            target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            descriptor, temporary = tempfile.mkstemp(prefix=".mackeep-projects-", dir=target.parent)
             try:
                 with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
                     stream.write(json.dumps(projects, indent=2) + "\n")
                     stream.flush()
                     os.fsync(stream.fileno())
-                if self.path.exists():
-                    backup = self.path.with_name(self.path.name + ".bak")
-                    if backup.is_symlink():
-                        raise ConfigError("The project settings backup cannot be a symlink")
-                    shutil.copy2(self.path, backup)
-                os.replace(temporary, self.path)
+                backup = target.with_name(target.name + ".bak")
+                if backup.is_symlink():
+                    raise ConfigError("The project settings backup cannot be a symlink")
+                if source != target:
+                    # Publish without overwriting a concurrently created destination.
+                    # If interrupted, both files survive and load() reports the conflict.
+                    os.link(temporary, target)
+                    try:
+                        os.replace(source, backup)
+                    except OSError:
+                        if target.samefile(temporary):
+                            target.unlink()
+                        raise
+                else:
+                    if source.exists():
+                        shutil.copy2(source, backup)
+                    os.replace(temporary, target)
             finally:
                 Path(temporary).unlink(missing_ok=True)
         return projects

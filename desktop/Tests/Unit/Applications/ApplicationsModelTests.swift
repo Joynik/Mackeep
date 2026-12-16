@@ -50,6 +50,18 @@ final class ApplicationsModelTests: XCTestCase {
         return model
     }
 
+    func testSizesCountNestedFilesOnceAndSkipDirectoryLinks() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let folder = root.appendingPathComponent("folder")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = folder.appendingPathComponent("data")
+        try Data([1, 2, 3]).write(to: file)
+        let alias = root.appendingPathComponent("alias")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: folder)
+        XCTAssertEqual(ApplicationsModel.combinedSize(of: [folder, file, alias]), 3)
+    }
+
     func testTheListHoldsTheApplicationsOfTheUserAndTheAddedOnes() {
         let model: ApplicationsModel = model(
             applications: [

@@ -30,6 +30,13 @@ final class AppEnvironment {
         }
     }
 
+    var darkPalette: WorkspacePalette = .midnight {
+        didSet { preferences.set(darkPalette.rawValue, forKey: "darkPalette") }
+    }
+    var lightPalette: WorkspacePalette = .snow {
+        didSet { preferences.set(lightPalette.rawValue, forKey: "lightPalette") }
+    }
+
     /// The model of the list of the applications.
     let applications: ApplicationsModel
 
@@ -88,6 +95,8 @@ final class AppEnvironment {
         // The choices of the user are kept between the runs
         language = Self.savedLanguage(in: preferences)
         appearance = Self.savedAppearance(in: preferences)
+        darkPalette = .saved(preferences.string(forKey: "darkPalette"), dark: true)
+        lightPalette = .saved(preferences.string(forKey: "lightPalette"), dark: false)
 
         // The strings are read in the language of the user
         L10n.language = language

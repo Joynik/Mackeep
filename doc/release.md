@@ -39,10 +39,11 @@ it for a release requiring a fixed dependency set. It does not automatically sta
 The [release workflow](../.github/workflows/release.yaml) checks tag/version agreement and calls the
 reusable test workflow on the exact tag. Python tests run on all configured platforms, together with
 Swift unit/integration tests. Only after those pass does it build and smoke-test the CLI archives
-and build the desktop disk image. Both build jobs must succeed before publication. A plain branch
-push runs validation workflows but does not create a release. For a manual workflow run, select the
-existing version tag; branch runs skip the release jobs. Runs for the same tag are serialized
-without cancelling a release already in progress.
+and build the desktop disk image. Desktop extracts the tested macOS archive before Xcode signs the
+app. The workflow verifies the embedded CLI signature and version on the mounted image. Both build
+jobs must succeed before publication. A plain branch push runs validation workflows but does not
+create a release. For a manual workflow run, select the existing version tag; branch runs skip the
+release jobs. Runs for the same tag are serialized without cancelling a release already in progress.
 
 Application definitions also have an independent catalog index. The
 [library workflow](../.github/workflows/library.yaml) validates catalog changes on pull requests

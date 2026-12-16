@@ -1,109 +1,76 @@
 import SwiftUI
 
-/// Project details use the same cards and actions as application details.
 struct ProjectDetailView: View {
+    @Environment(\.workspaceTheme) private var theme
     let project: MackeepProject
     let onEdit: () -> Void
     let onCopy: () -> Void
     let onDelete: () -> Void
-    @State private var size = 0
+    @State private var size: Int?
+    @State private var paths: [MackeepPath] = []
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(project.name).font(.title2.weight(.semibold))
-                    Text(project.root)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 21) {
+                HStack(spacing: 16) {
+                    Image(systemName: "folder.fill").font(.system(size: 48)).foregroundStyle(
+                        theme.link)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(project.name).font(.title.weight(.semibold))
+                        Text(project.root).font(.callout.monospaced()).foregroundStyle(
+                            theme.muted
+                        )
                         .textSelection(.enabled)
-                    Label(
-                        L10n.string(
-                            "applications.size.label",
-                            ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
-                        ),
-                        systemImage: "internaldrive"
-                    )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 4)
-                }
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { actionButtons }.fixedSize(
-                        horizontal: true, vertical: false)
-                    VStack(alignment: .leading, spacing: 8) { actionButtons }
-                }
-                .appControlSize()
-                CardView(title: L10n.string("applications.paths.title")) {
-                    if project.files.isEmpty {
-                        Text(L10n.string("applications.paths.empty")).foregroundStyle(.secondary)
-                    } else {
-                        VStack(alignment: .leading, spacing: 6) {
-                            ForEach(project.files, id: \.self) { path in
-                                PathRow(path: resolvedPath(path))
-                            }
-                        }
                     }
                 }
-                CardView(title: L10n.string("applications.exclusions.title")) {
-                    if project.exclude.isEmpty {
-                        Text(L10n.string("applications.exclusions.empty")).foregroundStyle(
-                            .secondary)
-                    } else {
-                        VStack(alignment: .leading, spacing: 4) {
-                            ForEach(project.exclude, id: \.self) { pattern in
-                                Text(pattern).font(.callout.monospaced())
-                            }
-                        }
-                    }
+                DetailMetrics(
+                    bytes: size, paths: project.files.count, exclusions: project.exclude.count)
+                DetailActions(edit: onEdit, copy: onCopy, delete: onDelete)
+                if paths.isEmpty && !project.files.isEmpty {
+                    ProgressView()
+                } else {
+                    PathCard(files: paths)
                 }
-            }
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
+                ExclusionCard(patterns: project.exclude)
+            }.padding(26)
         }
         .task(id: [project.root] + project.files) { await estimateSize() }
     }
 
-    @ViewBuilder
-    private var actionButtons: some View {
-        Button(action: onEdit) {
-            Label(L10n.string("applications.edit"), systemImage: "pencil")
-        }
-        Button(action: onCopy) {
-            Label(L10n.string("applications.duplicate"), systemImage: "doc.on.doc")
-        }
-        Button(role: .destructive, action: onDelete) {
-            Label(L10n.string("applications.delete"), systemImage: "trash")
-        }
-    }
-
     private func estimateSize() async {
-        size = 0
+        size = nil
+        paths = []
         let project = project
         let worker = Task.detached(priority: .utility) {
             let root = URL(fileURLWithPath: project.root, isDirectory: true)
-            let paths = Set(
-                project.files.map { root.appendingPathComponent($0).standardizedFileURL })
-            var total = 0
-            for path in paths {
-                if Task.isCancelled { return 0 }
-                total += ApplicationsModel.size(of: path)
+            var urls = Set<URL>()
+            var entries = [MackeepPath]()
+            for path in project.files {
+                if Task.isCancelled { break }
+                let url = root.appendingPathComponent(path).standardizedFileURL
+                var directory: ObjCBool = false
+                let exists = FileManager.default.fileExists(
+                    atPath: url.path, isDirectory: &directory)
+                entries.append(MackeepPath(path: path, exists: exists, isDir: directory.boolValue))
+                if exists { urls.insert(url) }
             }
-            return total
+            return (entries, urls)
         }
-        let total = await withTaskCancellationHandler {
+        let result = await withTaskCancellationHandler {
             await worker.value
         } onCancel: {
             worker.cancel()
         }
+        guard !Task.isCancelled else { return }
+        paths = result.0
+        let scan = Task.detached(priority: .utility) {
+            ApplicationsModel.combinedSize(of: result.1)
+        }
+        let total = await withTaskCancellationHandler {
+            await scan.value
+        } onCancel: {
+            scan.cancel()
+        }
         if !Task.isCancelled { size = total }
-    }
-
-    private func resolvedPath(_ path: String) -> MackeepPath {
-        let url = URL(fileURLWithPath: project.root, isDirectory: true)
-            .appendingPathComponent(path)
-        var isDirectory: ObjCBool = false
-        let exists = FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
-        return MackeepPath(path: path, exists: exists, isDir: isDirectory.boolValue)
     }
 }

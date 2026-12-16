@@ -1,245 +1,163 @@
 import SwiftUI
 
-/// The details of an application.
 struct ApplicationDetailView: View {
-    /// The application.
+    @Environment(\.workspaceTheme) private var theme
     let application: MackeepApplication
-
-    /// The model of the list.
     let model: ApplicationsModel
-
-    /// Opens the window of the editor.
     @Environment(\.openWindow) private var openWindow
-
-    /// Whether the confirmation of the deletion is shown.
     @State private var showsDeletion = false
 
     var body: some View {
+        let patterns = (application.exclude ?? []) + (application.xdgExclude ?? [])
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                header
-                actions
-                paths
-                exclusions
-            }
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 21) {
+                HStack(spacing: 14) {
+                    AppBadge(name: application.displayName, size: 68)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(application.displayName).font(.title.weight(.semibold)).textSelection(
+                            .enabled)
+                        Text(application.name).font(.callout.monospaced()).foregroundStyle(
+                            .secondary)
+                        Text(
+                            L10n.string(
+                                application.isCustom
+                                    ? "applications.source.custom" : "applications.source.builtin")
+                        )
+                        .font(.caption).foregroundStyle(theme.muted)
+                    }
+                    Spacer()
+                    Toggle(
+                        L10n.string("applications.sync.label", application.displayName),
+                        isOn: Binding(
+                            get: { model.isEnabled(application) },
+                            set: { model.setEnabled($0, for: application) })
+                    )
+                    .labelsHidden().toggleStyle(.switch)
+                }
+                if let error = application.error {
+                    Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                }
+                DetailMetrics(
+                    bytes: model.sizes[application.name],
+                    paths: application.files.count + application.xdgFiles.count,
+                    exclusions: patterns.count)
+                DetailActions(
+                    edit: application.isCustom ? { openWindow(value: application.name) } : nil,
+                    copy: { model.copyRequest = application },
+                    delete: {
+                        if application.isCustom {
+                            showsDeletion = true
+                        } else {
+                            model.delete(application)
+                        }
+                    })
+                PathCard(files: application.files, xdg: application.xdgFiles)
+                ExclusionCard(patterns: patterns)
+            }.padding(26)
         }
-        .navigationTitle(application.displayName)
-        .task(id: application) { model.estimateSize(for: application) }
+        .task(id: model.sizeGeneration) { await model.estimateSize(for: application) }
         .confirmationDialog(
             L10n.string("applications.delete.confirm", application.displayName),
-            isPresented: $showsDeletion,
-            titleVisibility: .visible
+            isPresented: $showsDeletion, titleVisibility: .visible
         ) {
             Button(L10n.string("applications.delete"), role: .destructive) {
                 model.delete(application)
             }
-            Button(L10n.string("editor.create.cancel"), role: .cancel) {
-                showsDeletion = false
-            }
+            Button(L10n.string("editor.create.cancel"), role: .cancel) { showsDeletion = false }
         }
     }
+}
 
-    /// The name and the source of the application.
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(application.displayName)
-                .font(.title2.weight(.semibold))
-            Text(application.name)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            if let error: String = application.error {
-                Label {
-                    Text(error)
-                        .font(.callout)
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                }
-                .foregroundStyle(.orange)
-                .textSelection(.enabled)
-            }
-            HStack(spacing: 8) {
-                Label(
-                    application.isCustom
-                        ? L10n.string("applications.source.custom")
-                        : L10n.string("applications.source.builtin"),
-                    systemImage: application.isCustom
-                        ? "person.crop.circle"
-                        : "shippingbox"
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-                Label(
-                    L10n.string("applications.size.label", sizeText),
-                    systemImage: "internaldrive"
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
-            .padding(.top, 4)
-        }
-    }
-
-    /// The actions of the application.
-    ///
-    /// The applications of the library cannot be changed, they have to be
-    /// copied first.
-    private var actions: some View {
+struct DetailActions: View {
+    let edit: (() -> Void)?
+    let copy: () -> Void
+    let delete: () -> Void
+    var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { actionButtons }.fixedSize(horizontal: true, vertical: false)
-            VStack(alignment: .leading, spacing: 8) { actionButtons }
-        }
-        // The controls of the panel have the same height, so they line up.
-        .appControlSize()
+            HStack(spacing: 8) { buttons }.fixedSize()
+            VStack(alignment: .leading, spacing: 8) { buttons }
+        }.buttonStyle(WorkspaceButton()).appControlSize()
     }
-
-    @ViewBuilder
-    private var actionButtons: some View {
-        if application.isCustom {
-            Button {
-                openWindow(value: application.name)
-            } label: {
-                Label(
-                    L10n.string("applications.edit"),
-                    systemImage: "pencil"
-                )
-            }
+    @ViewBuilder private var buttons: some View {
+        if let edit {
+            Button(action: edit) { Label(L10n.string("applications.edit"), systemImage: "pencil") }
         }
-
-        Button {
-            model.copyRequest = application
-        } label: {
-            Label(
-                L10n.string("applications.duplicate"),
-                systemImage: "doc.on.doc"
-            )
+        Button(action: copy) {
+            Label(L10n.string("applications.duplicate"), systemImage: "doc.on.doc")
         }
-
-        if application.isCustom {
-            Button(role: .destructive) {
-                showsDeletion = true
-            } label: {
-                Label(
-                    L10n.string("applications.delete"),
-                    systemImage: "trash"
-                )
-            }
-        } else {
-            // The application of the library is not deleted, it is only
-            // removed from the list of the user
-            Button(role: .destructive) {
-                model.delete(application)
-            } label: {
-                Label(
-                    L10n.string("applications.delete"),
-                    systemImage: "trash"
-                )
-            }
+        Button(role: .destructive, action: delete) {
+            Label(L10n.string("applications.delete"), systemImage: "trash")
         }
     }
+}
 
-    /// The paths of the application.
-    private var paths: some View {
+struct PathCard: View {
+    @Environment(\.workspaceTheme) private var theme
+    let files: [MackeepPath]
+    var xdg: [MackeepPath] = []
+    var body: some View {
         CardView(title: L10n.string("applications.paths.title")) {
-            if application.files.isEmpty && application.xdgFiles.isEmpty {
-                Text(L10n.string("applications.paths.empty"))
-                    .foregroundStyle(.secondary)
+            if files.isEmpty && xdg.isEmpty {
+                Text(L10n.string("applications.paths.empty")).foregroundStyle(theme.muted)
+                    .padding(
+                        14)
             } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(application.files) { path in
-                        PathRow(path: path)
-                    }
-                    ForEach(application.xdgFiles) { path in
-                        PathRow(path: path, isXDG: true)
-                    }
+                VStack(spacing: 0) {
+                    rows(files, external: false)
+                    rows(xdg, external: true)
                 }
             }
         }
     }
+    private func rows(_ paths: [MackeepPath], external: Bool) -> some View {
+        ForEach(Array(paths.enumerated()), id: \.offset) { index, file in
+            if index > 0 || (external && !files.isEmpty) { Divider() }
+            HStack(spacing: 12) {
+                Image(
+                    systemName: file.exists
+                        ? (file.isDir ? "folder.fill" : "doc.text") : "questionmark.folder"
+                )
+                .foregroundStyle(file.exists ? theme.link : Color.orange).frame(width: 18)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text((file.path as NSString).lastPathComponent).font(.body.weight(.medium))
+                    if file.path.contains("/") {
+                        Text(file.path).font(.caption.monospaced()).foregroundStyle(theme.muted)
+                    }
+                }.lineLimit(1).truncationMode(.middle).textSelection(.enabled).help(file.path)
+                Spacer(minLength: 0)
+                if external { Text(".config").font(.caption).foregroundStyle(theme.muted) }
+            }.padding(.horizontal, 14).padding(.vertical, 11)
+        }
+    }
+}
 
-    /// The exclusion rules of the application.
-    private var exclusions: some View {
+struct ExclusionCard: View {
+    @Environment(\.workspaceTheme) private var theme
+    let patterns: [String]
+    var body: some View {
         CardView(title: L10n.string("applications.exclusions.title")) {
-            let patterns: [String] = (application.exclude ?? []) + (application.xdgExclude ?? [])
-            if patterns.isEmpty {
-                Text(L10n.string("applications.exclusions.empty"))
-                    .foregroundStyle(.secondary)
-            } else {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(patterns, id: \.self) { pattern in
-                        Text(pattern)
-                            .font(.callout.monospaced())
-                    }
+            VStack(alignment: .leading, spacing: 7) {
+                if patterns.isEmpty {
+                    Text(L10n.string("applications.exclusions.empty")).foregroundStyle(
+                        theme.muted)
                 }
-            }
+                ForEach(Array(patterns.enumerated()), id: \.offset) { _, pattern in
+                    Text(pattern).font(.callout.monospaced()).textSelection(.enabled)
+                }
+            }.padding(14)
         }
-    }
-
-    /// The size of the application, in a readable way.
-    private var sizeText: String {
-        ByteCountFormatter.string(
-            fromByteCount: Int64(model.size(of: application)),
-            countStyle: .file
-        )
     }
 }
 
-/// A path of an application.
-struct PathRow: View {
-    /// The path.
-    let path: MackeepPath
-
-    /// Whether the path is an XDG one.
-    var isXDG: Bool = false
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(
-                systemName: path.exists
-                    ? (path.isDir ? "folder" : "doc")
-                    : "questionmark.folder"
-            )
-            .foregroundStyle(path.exists ? Color.secondary : Color.orange)
-
-            Text(path.path)
-                .font(.callout.monospaced())
-                .textSelection(.enabled)
-                .lineLimit(1)
-                .truncationMode(.middle)
-
-            Spacer(minLength: 8)
-
-            if isXDG {
-                Text(".config")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// A card of the details of an application.
 struct CardView<Content: View>: View {
-    /// The title of the card.
     let title: String
-
-    /// The content of the card.
     @ViewBuilder let content: Content
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.headline)
-            content
+        VStack(alignment: .leading, spacing: 11) {
+            Text(title).font(.headline)
+            content.frame(maxWidth: .infinity, alignment: .leading)
+                .workspaceSurface()
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary))
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.quaternary.opacity(0.35))
-        )
     }
 }

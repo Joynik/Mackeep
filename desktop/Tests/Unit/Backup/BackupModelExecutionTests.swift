@@ -162,7 +162,7 @@ extension BackupModelTests {
         let definitions = directory.appendingPathComponent(".mackeep")
         let storage = directory.appendingPathComponent("storage")
         let local = directory.appendingPathComponent("app")
-        for folder in [definitions, storage, local] {
+        for folder in [definitions, local] {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }
         let config = directory.appendingPathComponent(".mackeep.cfg")
@@ -207,7 +207,7 @@ extension BackupModelTests {
     private func assertRealCLIRoundTrip(
         model: BackupModel, config: URL, storage: URL, local: URL, bytes: Data
     ) async throws {
-        // JSON backup declines creating storage unless it has been explicitly provisioned.
+        // Desktop must not create a missing provider root (for example an offline volume).
         model.backup()
         try await waitForThePlan(model)
         XCTAssertNotNil(model.presentedError)
@@ -216,7 +216,9 @@ extension BackupModelTests {
         XCTAssertEqual(try Data(contentsOf: local.appendingPathComponent("settings")), bytes)
         let backup = storage.appendingPathComponent("Mackeep")
         XCTAssertFalse(FileManager.default.fileExists(atPath: backup.path))
-        try FileManager.default.createDirectory(at: backup, withIntermediateDirectories: false)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: storage.path))
+        // Once the provider root exists, the first backup creates its own directory.
+        try FileManager.default.createDirectory(at: storage, withIntermediateDirectories: false)
         model.backup()
         try await waitForThePlan(model)
         XCTAssertNil(model.presentedError)
