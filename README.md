@@ -9,12 +9,18 @@ Back up and restore application settings and project files on macOS and Linux. M
 selected files into a storage folder; Dropbox, iCloud, or another sync client can transfer that
 folder between machines.
 
-The native macOS desktop application edits the same configuration and runs operations through the
-CLI. Backups are manual snapshots, not continuous sync.
+## Mackeep Desktop for macOS
 
-Enable the optional **Projects** tab in desktop Settings to manage an independent project list. Each
-project uses its own root folder, relative paths, and exclusions. Disabling the feature keeps its
-definitions and backups. See [Projects](doc/README.md#projects) for configuration and CLI usage.
+Choose apps from the built-in library or add your own. Select an app to see which files Mackeep will
+copy and how much space they use. Preview a backup before you run it, then restore from a snapshot
+when you need it.
+
+![Mackeep Desktop showing the files selected for Visual Studio Code](doc/images/mackeep-desktop.png)
+
+Enable **Projects** in Settings to back up project files separately. Each
+[project](doc/README.md#projects) has its own folder, file list, and exclusions.
+
+Desktop includes the matching CLI and shares its configuration. You decide when to take a snapshot.
 
 ## Quickstart
 
@@ -25,13 +31,13 @@ brew install joynik/tap/mackeep-cli
 mackeep-cli config
 ```
 
-For the native desktop interface on macOS 15+ with Apple Silicon, also install:
+For macOS 15+ on Apple Silicon, you can instead install Desktop with its bundled CLI:
 
 ```bash
 brew install joynik/tap/mackeep
 ```
 
-The desktop app uses the CLI installed above. See the [installation guide](INSTALL.md#desktop) for
+Desktop updates include the matching CLI. See the [installation guide](INSTALL.md#desktop) for
 details and manual disk images.
 
 The first ordinary run creates `~/.mackeep.cfg` and `~/.mackeep/`. Choose storage in desktop
