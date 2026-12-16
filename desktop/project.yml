@@ -35,18 +35,11 @@ targets:
       - path: Sources/App
         excludes:
           - "**/.DS_Store"
-    postBuildScripts:
-      - name: Embed standalone CLI for release
-        basedOnDependencyAnalysis: false
-        inputFiles:
-          - "$(SRCROOT)/../dist-bin/mackeep-cli"
-        outputFiles:
-          - "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/mackeep-cli"
-        script: |
-          set -eu
-          if [ "$CONFIGURATION" != Release ]; then exit 0; fi
-          /usr/bin/rsync -a --delete --checksum "$SCRIPT_INPUT_FILE_0/" "$SCRIPT_OUTPUT_FILE_0/"
-          test -x "$SCRIPT_OUTPUT_FILE_0/mackeep-cli"
+      # Release builds prepare this directory before generating the project.
+      - path: ../dist-bin/mackeep-cli
+        type: folder
+        optional: true
+        buildPhase: resources
     info:
       path: Sources/App/Info.plist
       properties:
@@ -67,6 +60,9 @@ targets:
         com.apple.security.app-sandbox: false
         com.apple.security.cs.disable-library-validation: false
     settings:
+      configs:
+        Debug:
+          EXCLUDED_SOURCE_FILE_NAMES: mackeep-cli
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(MACKEEP_BUNDLE_IDENTIFIER)
         PRODUCT_NAME: Mackeep

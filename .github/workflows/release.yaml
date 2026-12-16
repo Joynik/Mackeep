@@ -8,7 +8,11 @@ on:
   # with the other tags and GitHub did not create the event.
   workflow_dispatch:
 
-# Manual runs must select an existing version tag.
+    inputs:
+      retry_run:
+        description: Failed tag run ID (on master only, reuse all CLI archives)
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -119,7 +123,14 @@ jobs:
 
   desktop:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/')
+    if: >-
+      !cancelled() && (needs.build.result == 'success' ||
+      (github.ref == 'refs/heads/master' && inputs.retry_run != ''))
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.version.outputs.tag }}
     timeout-minutes: 60
     # The image with the newest Xcode is used: an application built with an
     # old SDK keeps the old design of macOS, even on a new system. The image
@@ -134,10 +145,34 @@ jobs:
           python-version: "3.14"
 
       - name: Check the version of the tag
+        id: version
+        env:
+          RETRY: ${{ inputs.retry_run }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           VERSION="$(uv version --short)"
-          TAG="${GITHUB_REF_NAME}"
+          TAG="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_REF" == refs/heads/master ]]; then
+            [[ "$RETRY" =~ ^[0-9]+$ ]]
+            TAG="$VERSION"
+            repo="repos/$GITHUB_REPOSITORY"
+            sha=$(gh api "$repo/commits/$TAG" --jq .sha)
+            gh api "$repo/actions/runs/$RETRY" | jq -e --arg sha "$sha" --arg tag "$TAG" '
+              .event == "push" and .path == ".github/workflows/release.yaml" and
+              .head_sha == $sha and .head_branch == $tag and .conclusion == "failure"'
+            gh api "$repo/compare/$sha...$GITHUB_SHA" | jq -e '
+              .status == "ahead" and (.files | length < 300) and
+              all(.files[]; .filename == "desktop/project.yml" or .filename == "desktop/Makefile"
+                or .filename == ".github/workflows/release.yaml")'
+            for target in macos-arm64 linux-arm64 linux-x86_64; do
+              gh run download "$RETRY" -n "mackeep-cli-$target" -D dist
+              test -s "dist/mackeep-cli-$TAG-$target.tar.gz"
+            done
+            mkdir -p dist-bin
+            cp "dist/mackeep-cli-$TAG-macos-arm64.tar.gz" dist-bin/
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           if [ "$TAG" != "$VERSION" ]; then
             echo "The tag $TAG does not match the version $VERSION of the project"
             exit 1
@@ -160,12 +195,13 @@ jobs:
         run: brew install xcodegen
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: startsWith(github.ref, 'refs/tags/')
         with:
           name: mackeep-cli-macos-arm64
           path: dist-bin
 
       - name: Extract the tested macOS CLI
-        run: tar -xzf "dist-bin/mackeep-cli-$GITHUB_REF_NAME-macos-arm64.tar.gz" -C dist-bin
+        run: tar -xzf "dist-bin/mackeep-cli-${{ steps.version.outputs.tag }}-macos-arm64.tar.gz" -C dist-bin
 
       - name: Build and package the application
         working-directory: desktop
@@ -196,11 +232,16 @@ jobs:
           name: mackeep-desktop-macos-arm64
           if-no-files-found: error
           compression-level: 0
-          path: dist/*.dmg
+          path: |
+            dist/*.dmg
+            dist/*.tar.gz
 
   release:
     timeout-minutes: 10
-    needs: [build, desktop]
+    needs: desktop
+    if: "!cancelled() && needs.desktop.result == 'success'"
+    outputs:
+      version: ${{ needs.desktop.outputs.version }}
     runs-on: ubuntu-latest
     permissions:
       contents: write  # create the GitHub release
@@ -213,6 +254,7 @@ jobs:
       - name: Create GitHub release
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         with:
+          tag_name: ${{ needs.desktop.outputs.version }}
           fail_on_unmatched_files: true
           generate_release_notes: true
           body: |
@@ -224,8 +266,9 @@ jobs:
 
   homebrew:
     needs: release
+    if: "!cancelled() && needs.release.result == 'success'"
     uses: ./.github/workflows/homebrew.yaml
     with:
-      release_tag: ${{ github.ref_name }}
+      release_tag: ${{ needs.release.outputs.version }}
     secrets:
       HOMEBREW_TAP_SSH_KEY: ${{ secrets.HOMEBREW_TAP_SSH_KEY }}
