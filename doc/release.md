@@ -8,7 +8,7 @@ artifacts and Homebrew, not PyPI.
 This document describes MacKeep tooling and distribution.
 
 - Stage new files intended for the release; the release target commits only tracked changes.
-- Obtain green CI for the commit being released.
+- Run `make check` locally.
 - Check migration notes for storage, cleanup, configuration, or schema changes.
 
 The repository-root `make release` commits, tags, and pushes. It is a publication command, not a
@@ -36,32 +36,17 @@ updates `desktop/project.yml`, commits tracked changes, creates a version tag, a
 and tag. It runs `uv sync -U`, which can also update dependencies; review that behavior before using
 it for a release requiring a fixed dependency set. It does not automatically stage untracked files.
 
-## Check and Release
+## Release workflow
 
-[Check](../.github/workflows/check.yaml) runs on master pushes and pull requests. It groups Ruff,
-ty, Markdown, application file endings, Homebrew updater validation, SwiftLint, Python tests,
-Desktop tests and installation checks. Desktop builds its embedded CLI before generating the Xcode
-project. The Python suite includes the catalog tests. On master, catalog changes also publish
-`library-manifest.json` to the separate `library-index` branch.
+Only a new version tag such as `0.31.2` starts Release. Branch pushes and pull requests start no
+jobs. The tag must match both CLI and Desktop versions.
 
-[Release](../.github/workflows/release.yaml) runs on version tags. The release target adds
-`[release]` to the commit subject and atomically pushes master and its version tag. The master run
-skips its jobs. Release calls Check inline, running code quality first, Python and Desktop tests
-next, then library publication. Only mark commits that are pushed together with their release tag.
+```text
+Check → Python and Desktop tests → Library → CLI → Desktop → GitHub → Homebrew
+```
 
-For ordinary commits tagged later, Release looks up the latest master Check for the full tagged
-commit SHA, including manual master checks. It waits for an active run. Only a successful result
-permits packaging. A failure, cancellation, timeout or API error stops Release. Fix the failure and
-rerun Check before retrying Release. A pull request result cannot authorize a release.
-
-If a tag arrives first, Release allows one minute for Check to appear. If the commit is the current
-master tip and the run is still missing, start Check on master and retry Release. A standalone tag
-without a matching master run uses the same Check workflow inline. A manual release uses the
-existing tag as its ref.
-
-After verification, Release builds and smoke-tests the standalone archives, embeds the tested macOS
-archive in Desktop, checks the mounted image and publishes the assets. It then updates Homebrew. The
-test build is never distributed.
+The library index updates only when its inputs change and the tagged commit is still at the tip of
+`master`. To retry a failure, rerun failed jobs in the original tag run.
 
 ## Artifacts
 
@@ -88,13 +73,3 @@ make -C desktop package XCODEBUILD_FLAGS="CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=M
 
 This builds Release and writes the image into `dist/`; it does not publish it. See the
 [desktop guide](../desktop/README.md) for signing and tests.
-
-## Retry only the Homebrew update
-
-Run this from the Mackeep repository with the latest published version tag.
-
-```bash
-gh workflow run release.yaml --ref master -f homebrew_tag="$(gh release view --json tagName --jq .tagName)"
-```
-
-This uses the workflow on master and skips builds and release publication.

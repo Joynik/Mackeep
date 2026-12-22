@@ -1,6 +1,6 @@
 # Mackeep
 
-[![Check](https://github.com/Joynik/mackeep/actions/workflows/check.yaml/badge.svg)](https://github.com/Joynik/mackeep/actions/workflows/check.yaml)
+[![Release](https://github.com/Joynik/mackeep/actions/workflows/release.yaml/badge.svg)](https://github.com/Joynik/mackeep/actions/workflows/release.yaml)
 [![License](https://img.shields.io/github/license/Joynik/mackeep.svg)](LICENSE)
 
 Back up and restore application settings and project files on macOS and Linux. Mackeep copies

@@ -51,7 +51,7 @@ release: check
 	uv sync -U
 	@V=$$(uv version --short); \
 	python3 desktop/Tools/sync_version.py "$$V" && \
-	git commit -am "Mackeep $$V [release]" && \
+	git commit -am "Mackeep $$V" && \
 	git tag "$$V" && \
 	git push --atomic origin master "refs/tags/$$V" && \
 	echo "Released $$V"

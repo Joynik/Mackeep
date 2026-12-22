@@ -35,17 +35,10 @@ products. Local mise builds disable code signing. Tests use a separate bundle id
 `MackeepDesktopTests`; UI tests remain a separate manual check. Packaging and publication remain in
 the Makefiles.
 
-Run a focused test with `uv run python -m pytest tests/test_excludes.py -q`. GitHub Actions runs
-Ruff, ty, and Markdown in separate workflows on pushes to `master` and pull requests. Tests cover
-Python 3.14 on Ubuntu 24.04/26.04 and macOS 15. CI checks that `uv.lock` is current with
-`uv sync --locked --dev`.
+Run a focused test with `uv run python -m pytest tests/test_excludes.py -q`.
 
-Changes limited to `src/mackeep/applications/*.cfg` use the library workflow: catalog validation,
-publisher tests, and manifest publication. A separate workflow uses `pre-commit-hooks` to require
-exactly one final newline in application definitions. It fails when files need correction and does
-not publish fixes. Run `mise run applications:format` locally to correct only these `.cfg` files.
-Code changes and releases keep the full CI suite. Generated `library-manifest.json` updates do not
-trigger the general workflows.
+Only version tags start the Release workflow. Run `make check` locally before tagging. Use
+`mise run applications:format` to correct file endings in application definitions.
 
 The HTML coverage report is `htmlcov/index.html`. Tests must use temporary HOME and XDG directories,
 avoid network access, and never operate on real backups. See [test conventions](../tests/README.md).

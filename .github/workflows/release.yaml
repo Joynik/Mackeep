@@ -1,26 +1,10 @@
 name: Release
-run-name: >-
-  ${{ inputs.homebrew_tag && format('Update · Homebrew · {0}', inputs.homebrew_tag) ||
-  inputs.retry_run && format('Release · Retry · {0}', inputs.retry_run) ||
-  format('Release · {0}', github.ref_name) }}
+run-name: Release · ${{ github.ref_name }}
 
 on:
   push:
     tags:
-      - "[0-9]*.[0-9]*.[0-9]*"
-  # The release can also be started by hand, e.g. when the tag was pushed
-  # with the other tags and GitHub did not create the event.
-  workflow_dispatch:
-
-    inputs:
-      homebrew_tag:
-        description: Update only Homebrew for the latest published tag (on master)
-        type: string
-        required: false
-      retry_run:
-        description: Failed tag run ID (on master only, reuse all CLI archives)
-        type: string
-        required: false
+      - "[0-9]+.[0-9]+.[0-9]+"
 
 permissions:
   contents: read
@@ -30,42 +14,172 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-
-  verify:
-    name: Check · Commit
-    if: startsWith(github.ref, 'refs/tags/') && !inputs.homebrew_tag
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    permissions:
-      actions: read
-      contents: read
-    outputs:
-      checked: ${{ steps.lookup.outputs.checked }}
+  quality:
+    name: Check · Code
+    if: github.event.created && !github.event.deleted
+    runs-on: xcode-27
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - id: lookup
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 tools/release_check.py
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          python-version: "3.14"
+      - run: uv sync --locked --dev
+      - name: Check release versions
+        run: |
+          set -euo pipefail
+          APP_VERSION="$(sed -n 's/^[[:space:]]*MARKETING_VERSION:[[:space:]]*"\(.*\)".*/\1/p' \
+            desktop/project.yml)"
+          VERSION="$(uv version --short)"
+          if [[ "$GITHUB_REF_NAME" != "$VERSION" || "$APP_VERSION" != "$VERSION" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME, CLI $VERSION and Desktop $APP_VERSION must match."
+            exit 1
+          fi
+      - name: Check release workflow
+        run: ruby tools/test_release.rb
+      - name: Ruff
+        run: uv run --no-sync python -m ruff check .
+      - name: ty
+        run: uv run --no-sync python -m ty check
+      - name: Markdown
+        run: uv run --no-sync rumdl check .
+      - name: SwiftLint
+        working-directory: desktop
+        run: |
+          command -v swiftlint >/dev/null || brew install swiftlint
+          swiftlint lint --quiet --strict --reporter xcode Sources Tests
+      - name: Homebrew updater
+        run: ruby tools/test_homebrew.rb
+      - name: Check application file endings
+        run: |
+          find src/mackeep/applications -type f -name '*.cfg' \
+            -exec uv run --no-sync --offline end-of-file-fixer {} +
 
-  check:
-    name: CI
-    needs: verify
-    if: needs.verify.outputs.checked == 'false'
-    # Only the library job can write, and only for the current master commit.
+  python:
+    name: ${{ matrix.suite }} · ${{ matrix.os }}
+    needs: quality
+    strategy:
+      matrix:
+        include:
+          - {os: ubuntu-22.04, suite: Test · Install}
+          - {os: ubuntu-22.04-arm, suite: Test · Install}
+          - {os: ubuntu-24.04, suite: Test · Python, pytest: true}
+          - {os: ubuntu-24.04-arm, suite: Test · Install}
+          - {os: ubuntu-26.04, suite: Test · Python, pytest: true}
+          - {os: ubuntu-26.04-arm, suite: Test · Install}
+          - {os: macos-15, suite: Test · Python, pytest: true}
+    timeout-minutes: 15
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+      - name: Test standalone installation
+        run: |
+          uv venv "$RUNNER_TEMP/installed"
+          uv pip install --python "$RUNNER_TEMP/installed/bin/python" .
+          "$RUNNER_TEMP/installed/bin/mackeep-cli" --help
+      - name: Run Python tests with coverage
+        if: matrix.pytest == true
+        run: |
+          uv sync --locked --dev
+          uv run --no-sync python -m pytest --cov=mackeep --cov=mackeep_cli --cov-report=term
+
+  desktop-unit:
+    name: Test · Desktop
+    needs: quality
+    timeout-minutes: 20
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          python-version: "3.14"
+      - run: uv sync --locked --dev
+      - name: Build the embedded CLI for Desktop tests
+        run: make binary
+      - run: brew install xcodegen
+      - run: xcodegen generate --spec desktop/project.yml
+      - name: Run Swift unit and real-CLI integration tests
+        run: |
+          xcodebuild -project desktop/MackeepDesktop.xcodeproj -scheme MackeepDesktop \
+            -destination 'platform=macOS,arch=arm64' -derivedDataPath logs/desktop-tests \
+            MACKEEP_BUNDLE_IDENTIFIER=com.joynik.mackeep.testing CODE_SIGNING_ALLOWED=NO \
+            -only-testing:MackeepDesktopTests test
+
+  library:
+    name: Update · Library
+    needs: [python, desktop-unit]
+    concurrency:
+      group: library-index
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
-    uses: ./.github/workflows/check.yaml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+      - run: uv sync --locked --dev
+      - name: Generate and publish the current library index
+        run: |
+          # Compare with the last published revision, even when several pushes overlapped.
+          if git show origin/library-index:library-manifest.json > "$RUNNER_TEMP/previous.json" 2>/dev/null; then
+            previous=$(jq -r '.revision' "$RUNNER_TEMP/previous.json")
+            if [[ "$previous" =~ ^[0-9a-f]{40}$ ]] && git diff --quiet "$previous" HEAD -- \
+              src/mackeep/applications src/mackeep/library.py src/mackeep/jsonapi.py \
+              tools/generate_library_manifest.py tests/test_catalog.py tests/test_library_manifest.py \
+              .github/workflows/release.yaml; then
+              exit 0
+            fi
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          uv run --no-sync python tools/generate_library_manifest.py \
+            --revision "$(git rev-parse HEAD)" --output "$RUNNER_TEMP/library-manifest.json"
+          for attempt in 1 2 3; do
+            # A late job must never roll the catalog back to an older commit.
+            current=$(git ls-remote --exit-code origin refs/heads/master)
+            if [[ "${current%%[[:space:]]*}" != "$GITHUB_SHA" ]]; then
+              exit 0
+            fi
+            index_ref="$(git ls-remote --heads origin refs/heads/library-index)"
+            if [ -n "$index_ref" ]; then
+              git fetch origin refs/heads/library-index
+              git checkout --detach FETCH_HEAD
+            else
+              git checkout --orphan "library-index-${GITHUB_RUN_ID}-${attempt}"
+              git rm -rf --ignore-unmatch .
+            fi
+            cp "$RUNNER_TEMP/library-manifest.json" library-manifest.json
+            git add library-manifest.json
+            if git diff --cached --quiet; then
+              exit 0
+            fi
+            git commit -m "Update library index"
+            if git push origin HEAD:refs/heads/library-index; then
+              exit 0
+            fi
+          done
+          echo "Library index could not be published after concurrent pushes" >&2
+          exit 1
 
   build:
     name: Build · CLI · ${{ matrix.suffix }}
-    needs: [verify, check]
-    if: >-
-      !cancelled() && needs.verify.result == 'success' &&
-      ((needs.verify.outputs.checked == 'true' && needs.check.result == 'skipped') ||
-      (needs.verify.outputs.checked == 'false' && needs.check.result == 'success'))
+    needs: library
     timeout-minutes: 60
     strategy:
       matrix:
@@ -84,17 +198,6 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.14"
-
-      - name: Check the version of the tag
-        run: |
-          set -euo pipefail
-          VERSION="$(uv version --short)"
-          TAG="${GITHUB_REF_NAME}"
-          if [ "$TAG" != "$VERSION" ]; then
-            echo "The tag $TAG does not match the version $VERSION of the project"
-            exit 1
-          fi
-          echo "The tag $TAG matches the version of the project"
 
       - name: Build the binary
         run: |
@@ -160,14 +263,6 @@ jobs:
   desktop:
     name: Build · Desktop
     needs: build
-    if: >-
-      !cancelled() && (needs.build.result == 'success' ||
-      (github.ref == 'refs/heads/master' && inputs.retry_run != '' && !inputs.homebrew_tag))
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      version: ${{ steps.version.outputs.tag }}
     timeout-minutes: 60
     # The image with the newest Xcode is used: an application built with an
     # old SDK keeps the old design of macOS, even on a new system. The image
@@ -181,64 +276,16 @@ jobs:
         with:
           python-version: "3.14"
 
-      - name: Check the version of the tag
-        id: version
-        env:
-          RETRY: ${{ inputs.retry_run }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          VERSION="$(uv version --short)"
-          TAG="$GITHUB_REF_NAME"
-          if [[ "$GITHUB_REF" == refs/heads/master ]]; then
-            [[ "$RETRY" =~ ^[0-9]+$ ]]
-            TAG="$VERSION"
-            repo="repos/$GITHUB_REPOSITORY"
-            sha=$(gh api "$repo/commits/$TAG" --jq .sha)
-            gh api "$repo/actions/runs/$RETRY" | jq -e --arg sha "$sha" --arg tag "$TAG" '
-              .event == "push" and .path == ".github/workflows/release.yaml" and
-              .head_sha == $sha and .head_branch == $tag and .conclusion == "failure"'
-            gh api "$repo/compare/$sha...$GITHUB_SHA" | jq -e '
-              .status == "ahead" and (.files | length < 300) and
-              all(.files[]; .filename == "desktop/project.yml" or .filename == "desktop/Makefile"
-                or .filename == ".github/workflows/release.yaml")'
-            for target in macos-arm64 linux-arm64 linux-x86_64; do
-              gh run download "$RETRY" -n "mackeep-cli-$target" -D dist
-              test -s "dist/mackeep-cli-$TAG-$target.tar.gz"
-            done
-            mkdir -p dist-bin
-            cp "dist/mackeep-cli-$TAG-macos-arm64.tar.gz" dist-bin/
-          fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          if [ "$TAG" != "$VERSION" ]; then
-            echo "The tag $TAG does not match the version $VERSION of the project"
-            exit 1
-          fi
-          echo "The tag $TAG matches the version $VERSION of the project"
-
-      - name: Check the version of the application
-        run: |
-          set -euo pipefail
-          APP_VERSION="$(sed -n 's/^[[:space:]]*MARKETING_VERSION:[[:space:]]*"\(.*\)".*/\1/p' \
-            desktop/project.yml)"
-          VERSION="$(uv version --short)"
-          if [ "$APP_VERSION" != "$VERSION" ]; then
-            echo "The version of the application $APP_VERSION does not match the version $VERSION of the project"
-            exit 1
-          fi
-          echo "The version of the application is $APP_VERSION"
-
       - name: Install XcodeGen
         run: brew install xcodegen
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        if: startsWith(github.ref, 'refs/tags/')
         with:
           name: mackeep-cli-macos-arm64
           path: dist-bin
 
       - name: Extract the tested macOS CLI
-        run: tar -xzf "dist-bin/mackeep-cli-${{ steps.version.outputs.tag }}-macos-arm64.tar.gz" -C dist-bin
+        run: tar -xzf "dist-bin/mackeep-cli-$GITHUB_REF_NAME-macos-arm64.tar.gz" -C dist-bin
 
       - name: Build and package the application
         working-directory: desktop
@@ -269,17 +316,12 @@ jobs:
           name: mackeep-desktop-macos-arm64
           if-no-files-found: error
           compression-level: 0
-          path: |
-            dist/*.dmg
-            dist/*.tar.gz
+          path: dist/*.dmg
 
   release:
     name: Release · GitHub
     timeout-minutes: 10
     needs: desktop
-    if: "!cancelled() && needs.desktop.result == 'success'"
-    outputs:
-      version: ${{ needs.desktop.outputs.version }}
     runs-on: ubuntu-latest
     permissions:
       contents: write  # create the GitHub release
@@ -292,7 +334,7 @@ jobs:
       - name: Create GitHub release
         uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
-          tag_name: ${{ needs.desktop.outputs.version }}
+          tag_name: ${{ github.ref_name }}
           fail_on_unmatched_files: true
           generate_release_notes: true
           body: |
@@ -304,10 +346,6 @@ jobs:
 
   homebrew:
     needs: release
-    if: >-
-      !cancelled() && (needs.release.result == 'success' ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' &&
-      inputs.homebrew_tag != '' && !inputs.retry_run))
     name: Update · Homebrew
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -334,7 +372,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ needs.release.outputs.version || inputs.homebrew_tag }}
+          RELEASE_TAG: ${{ github.ref_name }}
         run: |
           release="$RUNNER_TEMP/mackeep-release.json"
           gh api "repos/$GH_REPO/releases/latest" > "$release"
