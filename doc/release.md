@@ -49,10 +49,11 @@ Check ┬→ Python tests ──────────┐
 Desktop tests and packaging extract the same signed macOS CLI archive published on GitHub.
 
 The library index updates only when its inputs change and the tagged commit is still at the tip of
-`master`. The Retry workflow waits five minutes when GitHub confirms that no hosted runner was
-assigned to any failed job. It requests only failed jobs and their dependents, up to four total
-attempts including manual runs. Queued runs, manual cancellations, and test failures do not trigger
-another attempt.
+`master`. Release dispatches Retry only if GitHub confirms a hosted runner allocation failure for
+every failed job. Successful releases create no Retry run. Retry waits five minutes and checks the
+attempt again. It requests only failed jobs and their dependents, up to four total attempts
+including manual runs. Queued runs, manual cancellations, and test failures do not trigger another
+attempt.
 
 ## Artifacts
 

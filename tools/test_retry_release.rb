@@ -41,3 +41,19 @@ end
 end
 stale = simulate(run, [job], message, run.merge("run_attempt" => 2))
 abort "Duplicate retry" unless stale == [nil, [300]]
+
+active = run.merge("status" => "in_progress", "conclusion" => nil)
+checker = { "name" => "Check · Runner availability", "status" => "in_progress" }
+responses = {
+  "actions/runs/42/attempts/1/jobs?per_page=100" => { "jobs" => [checker, job], "total_count" => 2 },
+  "check-runs/17/annotations" => [{ "message" => message }]
+}
+get = responses.method(:fetch)
+abort "Missing dispatch" unless RetryRelease.eligible?(active, get, checking: true)
+abort "Retry started too early" unless simulate(active, [job], message, run) ==
+                                       ["actions/runs/42/rerun-failed-jobs", [300]]
+abort "Retry after success" unless simulate(active, [job], message, run.merge("conclusion" => "success")) == [nil, [300]]
+job["conclusion"] = "success"
+abort "Dispatch after success" if RetryRelease.eligible?(active, get, checking: true)
+job.merge!("conclusion" => "failure", "steps" => [{}])
+abort "Dispatch after test failure" if RetryRelease.eligible?(active, get, checking: true)

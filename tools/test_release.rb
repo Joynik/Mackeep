@@ -9,7 +9,10 @@ abort "Unexpected workflow" unless Dir[".github/workflows/*.{yaml,yml}"].sort ==
 retry_workflow = YAML.load_file(retry_path)
 trigger = retry_workflow.fetch("on") { retry_workflow.fetch(true) }
 abort "Unexpected Retry trigger" unless trigger == {
-  "workflow_run" => { "workflows" => ["Release"], "types" => ["completed"] }
+  "workflow_dispatch" => { "inputs" => {
+    "release_id" => { "required" => true, "type" => "string" },
+    "attempt" => { "required" => true, "type" => "string" }
+  } }
 }
 require_relative "test_retry_release"
 workflow = YAML.load_file(path)
@@ -30,11 +33,17 @@ dependencies = {
   "release" => ["desktop"],
   "homebrew" => ["release"]
 }
+dependencies["allocation"] = dependencies.keys
 abort "Unexpected release jobs" unless jobs.keys.sort == dependencies.keys.sort
 dependencies.each do |name, expected|
   job = jobs.fetch(name)
   abort "Wrong dependencies for #{name}" unless Array(job["needs"]).sort == expected.sort
   guard = "github.event.created && !github.event.deleted" if name == "quality"
+  if name == "allocation"
+    guard = "!cancelled() && fromJSON(github.run_attempt) <= 3 && " \
+            "(failure() || contains(needs.*.result, 'cancelled'))"
+    abort "Unexpected allocation job name" unless job["name"] == "Check · Runner availability"
+  end
   abort "Unexpected condition for #{name}" unless job["if"] == guard
   abort "#{name} must stop on failure" if job["continue-on-error"]
 end

@@ -1,9 +1,14 @@
 name: Retry
 
 on:
-  workflow_run:
-    workflows: [Release]
-    types: [completed]
+  workflow_dispatch:
+    inputs:
+      release_id:
+        required: true
+        type: string
+      attempt:
+        required: true
+        type: string
 
 permissions:
   actions: write
@@ -12,17 +17,12 @@ permissions:
 
 jobs:
   retry:
-    if: >-
-      github.event.workflow_run.conclusion == 'failure' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.run_attempt <= 3 &&
-      github.event.workflow_run.path == '.github/workflows/release.yaml'
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
-      group: retry-${{ github.event.workflow_run.id }}
+      group: retry-${{ inputs.release_id }}
     steps:
-      # workflow_run uses the default branch. Never execute code from the failed run.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
@@ -32,4 +32,6 @@ jobs:
       - name: Retry unassigned GitHub-hosted jobs
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ruby tools/retry_release.rb
+          RELEASE_ID: ${{ inputs.release_id }}
+          ATTEMPT: ${{ inputs.attempt }}
+        run: ruby tools/retry_release.rb retry

@@ -446,3 +446,29 @@ jobs:
             commit -m "chore(mackeep): update to $RELEASE_TAG"
           git pull --rebase origin main
           git push origin HEAD:main
+
+  allocation:
+    name: Check · Runner availability
+    needs: [quality, python, build, desktop-unit, library, desktop, release, homebrew]
+    if: >-
+      !cancelled() && fromJSON(github.run_attempt) <= 3 &&
+      (failure() || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          persist-credentials: false
+          sparse-checkout: tools/retry_release.rb
+          sparse-checkout-cone-mode: false
+      - name: Check for unassigned GitHub-hosted jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: ruby tools/retry_release.rb dispatch
