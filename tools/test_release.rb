@@ -4,7 +4,14 @@ require "yaml"
 
 Dir.chdir(File.expand_path("..", __dir__))
 path = ".github/workflows/release.yaml"
-abort "Unexpected workflow" unless Dir[".github/workflows/*.{yaml,yml}"] == [path]
+retry_path = ".github/workflows/retry.yaml"
+abort "Unexpected workflow" unless Dir[".github/workflows/*.{yaml,yml}"].sort == [path, retry_path]
+retry_workflow = YAML.load_file(retry_path)
+trigger = retry_workflow.fetch("on") { retry_workflow.fetch(true) }
+abort "Unexpected Retry trigger" unless trigger == {
+  "workflow_run" => { "workflows" => ["Release"], "types" => ["completed"] }
+}
+require_relative "test_retry_release"
 workflow = YAML.load_file(path)
 # YAML 1.1 readers treat the unquoted key 'on' as true.
 events = workflow.fetch("on") { workflow.fetch(true) }

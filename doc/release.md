@@ -49,7 +49,10 @@ Check ┬→ Python tests ──────────┐
 Desktop tests and packaging extract the same signed macOS CLI archive published on GitHub.
 
 The library index updates only when its inputs change and the tagged commit is still at the tip of
-`master`. To retry a failure, rerun failed jobs in the original tag run.
+`master`. The Retry workflow waits five minutes when GitHub confirms that no hosted runner was
+assigned to any failed job. It requests only failed jobs and their dependents, up to four total
+attempts including manual runs. Queued runs, manual cancellations, and test failures do not trigger
+another attempt.
 
 ## Artifacts
 
