@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.31.1 — 2026-12-22
+
+### Fixed
+
+- Desktop test builds now include the CLI on a clean checkout. This release includes the changes
+  from 0.31.0, which was tagged but never published.
+
 ## 0.31.0 — 2026-12-22
 
 ### Added
