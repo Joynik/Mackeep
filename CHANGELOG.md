@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.31.3 — 2026-12-22
+
+### Changed
+
+- Only version tags start the release workflow. Desktop tests and packaging now share the same macOS
+  CLI archive. This release includes the changes from the cancelled 0.31.2 run.
+
 ## 0.31.2 — 2026-12-22
 
 ### Changed
