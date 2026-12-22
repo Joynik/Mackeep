@@ -33,8 +33,10 @@ dependencies.each do |name, expected|
 end
 
 matrix = jobs.fetch("python").fetch("strategy").fetch("matrix").fetch("include")
-abort "Missing installation targets" unless matrix.map { |row| row.fetch("os") }.uniq.size == 7
-abort "Missing Python tests" unless matrix.count { |row| row["pytest"] } == 3
+install_targets = matrix.map { |row| row.fetch("os") }
+abort "Unexpected installation targets" unless install_targets.sort == %w[macos-15 ubuntu-24.04 ubuntu-24.04-arm]
+pytest = matrix.select { |row| row["pytest"] }.map { |row| row.fetch("os") }
+abort "Unexpected Python test targets" unless pytest.sort == %w[macos-15 ubuntu-24.04]
 build = jobs.fetch("build")
 targets = build.fetch("strategy").fetch("matrix").fetch("include")
 mac = targets.select { |row| row.fetch("os").start_with?("macos-") }

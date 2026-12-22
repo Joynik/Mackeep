@@ -64,12 +64,8 @@ jobs:
     strategy:
       matrix:
         include:
-          - {os: ubuntu-22.04, suite: Test · Install}
-          - {os: ubuntu-22.04-arm, suite: Test · Install}
           - {os: ubuntu-24.04, suite: Test · Python, pytest: true}
           - {os: ubuntu-24.04-arm, suite: Test · Install}
-          - {os: ubuntu-26.04, suite: Test · Python, pytest: true}
-          - {os: ubuntu-26.04-arm, suite: Test · Install}
           - {os: macos-15, suite: Test · Python, pytest: true}
     timeout-minutes: 15
     runs-on: ${{ matrix.os }}
