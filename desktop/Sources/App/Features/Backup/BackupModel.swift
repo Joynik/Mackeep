@@ -62,6 +62,9 @@ final class BackupModel {
     var executionActions: [MackeepAction] = []
     var executionSummary: MackeepSummary?
     var lastRun: RunRecord?
+    var activeApplication: String?
+    var processedFiles = 0
+    var lastActivity = Date()
     private(set) var displayedCommand: String?
     private(set) var isPreview = true
 
@@ -163,6 +166,9 @@ final class BackupModel {
 
     func beginOperation() {
         isRunning = true
+        activeApplication = nil
+        processedFiles = 0
+        lastActivity = Date()
         ProcessInfo.processInfo.disableSuddenTermination()
         ProcessInfo.processInfo.disableAutomaticTermination("Mackeep operation")
         activity = ProcessInfo.processInfo.beginActivity(

@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 
 @testable import MackeepDesktop
@@ -272,6 +273,61 @@ final class ApplicationsModelTests: XCTestCase {
 }
 
 final class DetailPathTests: XCTestCase {
+    @MainActor
+    func testMissingPathsHaveAvailableDistinctFileAndFolderIcons() {
+        let file = DetailPath(MackeepPath(path: "settings.json", exists: false, isDir: false))
+        let folder = DetailPath(MackeepPath(path: "Settings/", exists: false, isDir: false))
+        XCTAssertNotEqual(file.icon, folder.icon)
+        for item in [file, folder] {
+            XCTAssertNotNil(
+                NSImage(systemSymbolName: item.icon, accessibilityDescription: nil), item.icon)
+        }
+    }
+
+    func testAnchoredExclusionUsesSelectedRoot() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(
+            UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("cache"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        XCTAssertTrue(DetailPath.exclusion("/cache/", root: root).exists)
+    }
+
+    func testSizeAndRuleStatusShareTheSelectedTree() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(
+            UUID().uuidString, isDirectory: true)
+        let source = root.appendingPathComponent("src")
+        let cache = source.appendingPathComponent("cache")
+        try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data([1, 2, 3]).write(to: source.appendingPathComponent("keep"))
+        try Data([4, 5]).write(to: cache.appendingPathComponent("nested"))
+        try Data([6]).write(to: source.appendingPathComponent("ignored.log"))
+        try Data([7]).write(to: source.appendingPathComponent("global"))
+        let result = DetailScan.measure(
+            [source, cache], root: root, patterns: ["missing.txt", "*.log", "cache/"],
+            global: ["/src/global"])
+        XCTAssertEqual(result.bytes, 3)
+        XCTAssertEqual(result.exclusions.map(\.path), ["cache/", "*.log", "missing.txt"])
+        XCTAssertEqual(result.exclusions.map(\.exists), [true, true, false])
+    }
+
+    func testXdgRulesStayInsideConfigRoot() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(
+            UUID().uuidString, isDirectory: true)
+        let config = root.appendingPathComponent(".config")
+        try FileManager.default.createDirectory(at: config, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let local = root.appendingPathComponent("settings")
+        try Data([1, 2]).write(to: local)
+        try Data([3]).write(to: config.appendingPathComponent("settings"))
+        let result = DetailScan.measure(
+            [local, config], root: root, patterns: [], xdgRoot: config, xdg: ["/settings"])
+        XCTAssertEqual(result.bytes, 2)
+        XCTAssertEqual(result.exclusions.map(\.exists), [true])
+        XCTAssertEqual(result.exclusions.map(\.xdg), [true])
+    }
+
     func testDisplayOrder() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(
             UUID().uuidString, isDirectory: true)

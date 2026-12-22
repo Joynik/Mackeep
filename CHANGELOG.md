@@ -2,10 +2,28 @@
 
 ## Unreleased
 
+## 0.31.0 — 2026-12-22
+
+### Added
+
+- Shared project templates with relative paths, exclusions, project selection and global switches.
+- Grey, a neutral dark palette lighter than Charcoal.
+
 ### Changed
 
+- Desktop uses its bundled CLI in both build configurations. Homebrew manages the terminal command.
 - Application and project details now sort paths and exclusions by name, with existing items first
   and folders before files in each group.
+- Desktop shows matched and unmatched exclusions, missing paths, and live operation progress.
+
+### Fixed
+
+- Missing files now show a document icon in application and project details.
+- Restore previews detect changes inside source and destination folders. Restores reuse the
+  ownership index across applications.
+- Library updates roll back the batch if installation fails. The CLI returns JSON for
+  `--json --version`.
+- Desktop excludes ignored files from size estimates and stops unresponsive discovery queries.
 
 ## 0.30.0 — 2026-12-16
 

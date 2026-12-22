@@ -41,6 +41,15 @@ struct MackeepDesktopApp: App {
             CommandGroup(replacing: .newItem) {}
         }
 
+        Window(L10n.string("templates.title"), id: "templates") {
+            TemplatesView(model: environment.projects)
+                .environment(environment)
+                .environment(\.locale, environment.language.resolvedLocale)
+                .workspaceAppearance(environment)
+        }
+        .defaultSize(width: 780, height: 570)
+        .windowResizability(.contentMinSize)
+
         Window(L10n.string("applications.library.title"), id: "library") {
             Group {
                 if environment.settings.isToolSupported {

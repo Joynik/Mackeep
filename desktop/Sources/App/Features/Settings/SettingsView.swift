@@ -40,9 +40,6 @@ struct SettingsView: View {
             SecuritySettingsSection(model: model)
             Section {
                 locationRows
-                if model.isToolSupported && model.mackeepPath == MackeepDiscovery.bundledPath {
-                    TerminalLinkRow()
-                }
             } header: {
                 Label(L10n.string("settings.advanced"), systemImage: "slider.horizontal.3")
                     .foregroundStyle(theme.link)

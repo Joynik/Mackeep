@@ -3,6 +3,7 @@ import SwiftUI
 /// The Applications layout, backed by the independent project list.
 struct ProjectsView: View {
     @Environment(\.workspaceTheme) private var theme
+    @Environment(\.openWindow) private var openWindow
     @Bindable var model: ProjectsModel
     @State private var editing: MackeepProject?
     @State private var deleting: MackeepProject?
@@ -18,7 +19,7 @@ struct ProjectsView: View {
             Group {
                 if let project = model.selectedProject {
                     ProjectDetailView(
-                        project: project, onEdit: { editing = project },
+                        project: project, templates: model.templates, onEdit: { editing = project },
                         onCopy: { copySelected() }, onDelete: { deleting = project })
                 } else {
                     ContentUnavailableView {
@@ -32,10 +33,12 @@ struct ProjectsView: View {
         }
         .navigationTitle(L10n.string("section.projects.title"))
         .task { await model.loadIfNeeded() }
-        .disabled(model.isWorking)
+        .disabled(model.isWorking || model.editingTemplate)
         .overlay { if model.isWorking { ProgressView() } }
         .sheet(item: $editing) { project in
             ProjectEditorView(model: model, project: project)
+                .onAppear { model.editingProject = true }
+                .onDisappear { model.editingProject = false }
         }
         .confirmationDialog(
             L10n.string("projects.delete.confirm", deleting?.name ?? ""),
@@ -66,6 +69,14 @@ struct ProjectsView: View {
             active: model.filter != .all, selection: $model.filter,
             options: ProjectsModel.Filter.allCases, title: \.title
         ) {
+            Button {
+                openWindow(id: "templates")
+            } label: {
+                Label(L10n.string("templates.title"), systemImage: "square.stack.3d.up")
+            }
+            .buttonStyle(WorkspaceButton(compact: true))
+            .help(L10n.string("templates.title"))
+            .accessibilityIdentifier("projects.templates")
             Button {
                 editing = MackeepProject()
             } label: {

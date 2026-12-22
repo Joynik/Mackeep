@@ -10,10 +10,28 @@ struct MackeepProject: Codable, Equatable, Identifiable, Sendable {
     var exclude: [String] = []
     var enabled = true
 
+    var templates: [String]?
+    var effectiveFiles: [String]?
+    var effectiveExclude: [String]?
+
     enum CodingKeys: String, CodingKey {
         case schemaVersion = "schema_version"
-        case id, name, root, files, exclude, enabled
+        case id, name, root, files, exclude, enabled, templates, effectiveFiles, effectiveExclude
     }
+}
+
+struct ProjectTemplate: Codable, Identifiable, Equatable, Sendable {
+    var id = UUID().uuidString.lowercased()
+    var name = ""
+    var files: [String] = []
+    var exclude: [String] = []
+    var enabled = true
+    var projects: [String]?
+}
+
+private struct ProjectCatalog: Decodable, Sendable {
+    let projects: [MackeepProject]
+    let templates: [ProjectTemplate]
 }
 
 /// Persist project changes through the same CLI used for backup operations.
@@ -27,7 +45,10 @@ final class ProjectsModel {
     }
 
     private(set) var projects: [MackeepProject] = []
+    private(set) var templates: [ProjectTemplate] = []
     private(set) var isWorking = false
+    var editingTemplate = false
+    var editingProject = false
     var selection: String?
     var search = ""
     var filter: Filter = .all
@@ -66,7 +87,7 @@ final class ProjectsModel {
         do {
             let updated = try await Self.run(command, ["projects", "list"])
             guard refreshID == request else { return }
-            if updated != projects { projects = updated }
+            apply(updated)
             if selectedProject == nil { selection = visibleProjects.first?.id }
             hasLoaded = true
         } catch {
@@ -76,6 +97,9 @@ final class ProjectsModel {
 
     func save(_ project: MackeepProject) async -> Bool {
         do {
+            var project = project
+            project.effectiveFiles = nil
+            project.effectiveExclude = nil
             let data = try JSONEncoder().encode(project)
             guard let json = String(data: data, encoding: .utf8) else { return false }
             let saved = await perform(["projects", "save", "--project-data=\(json)"])
@@ -84,6 +108,34 @@ final class ProjectsModel {
         } catch {
             present(error)
             return false
+        }
+    }
+
+    func members(of id: String) -> [String] {
+        projects.filter { $0.templates?.contains(id) == true }.map(\.id)
+    }
+
+    func saveTemplate(_ rule: ProjectTemplate) async -> Bool {
+        do {
+            let data = try JSONEncoder().encode(rule)
+            guard let json = String(data: data, encoding: .utf8) else { return false }
+            return await perform(["projects", "templates", "save", "--project-data=\(json)"])
+        } catch {
+            present(error)
+            return false
+        }
+    }
+
+    func deleteTemplate(_ rule: ProjectTemplate, transfer: Bool) async {
+        _ = await perform([
+            "projects", "templates", "delete", rule.id, transfer ? "--transfer" : "--drop"
+        ])
+    }
+
+    private func apply(_ catalog: ProjectCatalog) {
+        if projects != catalog.projects { projects = catalog.projects }
+        templates = catalog.templates.sorted {
+            $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
     }
 
@@ -118,7 +170,7 @@ final class ProjectsModel {
         isWorking = true
         defer { isWorking = false }
         do {
-            projects = try await Self.run(command, arguments)
+            apply(try await Self.run(command, arguments))
             hasLoaded = true
             return true
         } catch {
@@ -129,9 +181,10 @@ final class ProjectsModel {
 
     private static func run(
         _ command: MackeepCommand, _ arguments: [String]
-    ) async throws -> [MackeepProject] {
+    ) async throws -> ProjectCatalog {
         try await Task.detached(priority: .userInitiated) {
-            try command.runJSON(["--json"] + arguments, as: [MackeepProject].self)
+            let flags = arguments[1] == "templates" ? [] : ["--catalog"]
+            return try command.runJSON(["--json"] + arguments + flags, as: ProjectCatalog.self)
         }.value
     }
 

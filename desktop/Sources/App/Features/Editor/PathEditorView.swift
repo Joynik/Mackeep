@@ -21,6 +21,7 @@ struct PathEditorView: View {
     /// The path that is written.
     @State private var newPath: String = ""
 
+    var previewAvailable = true
     var sqliteExtensions: Set<String> = []
 
     private func scanFolder(_ path: EditorPath) -> Bool {
@@ -93,11 +94,16 @@ struct PathEditorView: View {
                             sqliteToggle(path, nested: false)
                         }
                         Image(
-                            systemName: path.exists
-                                ? (path.url.hasDirectoryPath ? "folder" : "doc")
-                                : "questionmark.folder"
+                            systemName: !previewAvailable
+                                ? (path.path.hasSuffix("/") ? "folder" : "doc")
+                                : path.exists
+                                    ? (path.url.hasDirectoryPath ? "folder" : "doc")
+                                    : DetailPath(
+                                        MackeepPath(path: path.path, exists: false, isDir: false)
+                                    ).icon
                         )
-                        .foregroundStyle(path.exists ? theme.muted : Color.orange)
+                        .foregroundStyle(
+                            !previewAvailable || path.exists ? theme.muted : Color.orange)
                         pathText(path.path)
                         Spacer(minLength: 8)
                         Button {
@@ -134,11 +140,13 @@ struct PathEditorView: View {
                     LeadingTextField(text: $newPath, monospaced: true, onSubmit: add)
                         .appFieldStyle()
                         .accessibilityLabel(L10n.string("editor.paths.label"))
+                        .accessibilityIdentifier("paths.input")
 
                     Button(L10n.string("editor.paths.add")) {
                         add()
                     }
                     .buttonStyle(WorkspaceButton(primary: true))
+                    .accessibilityIdentifier("paths.add")
                     .disabled(newPath.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }

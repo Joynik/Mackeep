@@ -2,7 +2,7 @@ import XCTest
 
 /// The UI tests of the application.
 final class MackeepDesktopUITests: XCTestCase {
-    private let application = XCUIApplication(bundleIdentifier: "com.joynik.mackeep.testing")
+    private var application = XCUIApplication(bundleIdentifier: "com.joynik.mackeep.testing")
     private var directory: URL!
     private var instance: NSRunningApplication?
     private var window: XCUIElement { application.windows.firstMatch }
@@ -59,22 +59,29 @@ final class MackeepDesktopUITests: XCTestCase {
                         "Mackeep is already running. Refusing to open a second instance."
                 ])
         }
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.createsNewApplicationInstance = false
-        configuration.arguments = application.launchArguments
-        for (key, value) in application.launchEnvironment.sorted(by: { $0.key < $1.key }) {
-            configuration.arguments += ["-" + key, value]
+        // LaunchServices can strip environment overrides from sandboxed callers.
+        let target = XCUIApplication(url: app)
+        target.launchArguments = application.launchArguments
+        target.launchEnvironment = application.launchEnvironment
+        application = target
+        target.launch()
+        let runningApp = try XCTUnwrap(
+            NSRunningApplication.runningApplications(
+                withBundleIdentifier: "com.joynik.mackeep.testing"
+            ).first)
+        instance = runningApp
+        if !window.exists {
+            // XCTest can start a process without sending the macOS reopen event.
+            let config = NSWorkspace.OpenConfiguration()
+            config.createsNewApplicationInstance = false
+            let reopened = expectation(description: "Show the existing test application")
+            NSWorkspace.shared.openApplication(at: app, configuration: config) { app, error in
+                XCTAssertNil(error)
+                XCTAssertEqual(app?.processIdentifier, runningApp.processIdentifier)
+                reopened.fulfill()
+            }
+            wait(for: [reopened], timeout: 20)
         }
-        configuration.environment = application.launchEnvironment
-        let launched = expectation(description: "Test application launched")
-        var failure: Error?
-        NSWorkspace.shared.openApplication(at: app, configuration: configuration) { app, error in
-            self.instance = app
-            failure = error
-            launched.fulfill()
-        }
-        wait(for: [launched], timeout: 20)
-        if let failure { throw failure }
         XCTAssertTrue(window.waitForExistence(timeout: 20))
         waitForTheApplication()
     }
@@ -82,6 +89,81 @@ final class MackeepDesktopUITests: XCTestCase {
     private func waitForTheApplication() {
         instance?.activate(options: [.activateAllWindows])
         XCTAssertTrue(application.wait(for: .runningForeground, timeout: 10))
+    }
+
+    func testBackupAndConfirmedRestoreWithRealCLI() throws {
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/round-trip.sh")
+        XCTAssertTrue(FileManager.default.isExecutableFile(atPath: fixture.path))
+        application.launchEnvironment["MACKEEP_TEST_CLI"] = fixture.path
+        try startTheApplication()
+        let section = application.buttons["sidebar.backup"]
+        guard section.waitForExistence(timeout: 10) else {
+            if window.exists { add(XCTAttachment(screenshot: window.screenshot())) }
+            XCTFail(application.debugDescription)
+            return
+        }
+        section.click()
+        let backup = application.buttons["backup.run"]
+        XCTAssertTrue(backup.waitForExistence(timeout: 10))
+        backup.click()
+        let success = application.descendants(matching: .any)["backup.success"]
+        XCTAssertTrue(success.waitForExistence(timeout: 15))
+        application.buttons["backup.restore"].click()
+        let confirm = application.buttons["backup.restore.confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        XCTAssertTrue(confirm.wait(for: \.isEnabled, toEqual: true, timeout: 15))
+        XCTAssertFalse(success.exists)
+        confirm.click()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(success.waitForExistence(timeout: 15))
+    }
+
+    func testTemplateWindowCreatesTemplateWithRealCLI() throws {
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/templates.sh")
+        application.launchEnvironment["MACKEEP_TEST_CLI"] = fixture.path
+        try startTheApplication()
+        for id in ["sidebar.projects", "projects.templates", "templates.create"] {
+            let button = application.buttons[id]
+            guard button.waitForExistence(timeout: 10) else {
+                XCTFail("Missing \(id): \(application.debugDescription)")
+                return
+            }
+            button.click()
+        }
+        let name = application.textFields["templates.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.click()
+        name.typeText("Base")
+        let files = application.textFields["paths.input"]
+        XCTAssertTrue(files.waitForExistence(timeout: 5))
+        files.click()
+        files.typeText(".env")
+        application.buttons["paths.add"].click()
+        XCTAssertTrue(application.staticTexts[".env"].waitForExistence(timeout: 5))
+        let mask = application.textFields["exclusions.input"]
+        mask.click()
+        mask.typeText("cache")
+        application.buttons["exclusions.add"].click()
+        XCTAssertTrue(application.staticTexts["cache"].waitForExistence(timeout: 5))
+        mask.scroll(byDeltaX: 0, deltaY: -800)
+        let first = application.checkBoxes["Alpha"]
+        let second = application.checkBoxes["Bravo"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5), application.debugDescription)
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        first.click()
+        XCTAssertEqual(first.frame.midY, second.frame.midY, accuracy: 3)
+        XCTAssertGreaterThan(second.frame.minX, first.frame.minX)
+        application.buttons["templates.save"].click()
+        XCTAssertTrue(application.staticTexts["Base"].waitForExistence(timeout: 10))
+        let templates = application.windows["Templates"]
+        templates.buttons["Edit"].firstMatch.click()
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.scroll(byDeltaX: 0, deltaY: -800)
+        XCTAssertTrue(first.waitForExistence(timeout: 5), application.debugDescription)
+        XCTAssertEqual(first.value as? Int, 1)
+        XCTAssertEqual(second.value as? Int, 0)
     }
 
     func testTheWindowOpens() throws {

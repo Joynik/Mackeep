@@ -402,3 +402,24 @@ def test_cli_removes_retired_definition(catalog, monkeypatch, capsys):
     result = json.loads(capsys.readouterr().out)
     assert result["removed"] == []
     assert "example.cfg" in library.hidden_definitions()
+
+
+def test_batch_install_rolls_back_on_index_failure(catalog, monkeypatch):
+    target = library.directory()
+    target.mkdir(parents=True)
+    (target / "example.cfg").write_bytes(OLD)
+    catalog["files"]["second.cfg"] = hashlib.sha256(NEW).hexdigest()
+    monkeypatch.setattr(library, "read_manifest", lambda: catalog)
+    monkeypatch.setattr(library, "_download", lambda *_: NEW)
+    replace = library.os.replace
+
+    def fail_index(source, destination):
+        if str(destination) == str(target / "removed.json"):
+            raise OSError("disk full")
+        replace(source, destination)
+
+    monkeypatch.setattr(library.os, "replace", fail_index)
+    with pytest.raises(OSError, match="disk full"):
+        library.update()
+    assert (target / "example.cfg").read_bytes() == OLD
+    assert not (target / "second.cfg").exists()

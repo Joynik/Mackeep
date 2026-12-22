@@ -32,14 +32,44 @@ class ProjectStore:
         return next((path for path in self.paths if os.path.lexists(path)), self.paths[0])
 
     def load(self) -> list[dict[str, Any]]:
+        """Resolve active template rules for every operation."""
+        projects, templates = self._read()
+        return [_resolve(project, templates) for project in projects]
+
+    def definitions(self) -> list[dict[str, Any]]:
+        """Return only editable project data for list/save round trips."""
+        return self._read()[0]
+
+    def catalog(self) -> dict[str, Any]:
+        """Keep editable paths separate from the effective rules."""
+        projects, templates = self._read()
+        for project in projects:
+            if not project.get("templates"):
+                continue
+            resolved = _resolve(project, templates)
+            project["effectiveFiles"] = resolved["files"]
+            project["effectiveExclude"] = resolved["exclude"]
+        return {"schema_version": SCHEMA_VERSION, "projects": projects, "templates": templates}
+
+    def _read(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         """Read all definitions without creating files."""
         path = self.path
         if len(self.paths) > 1 and all(os.path.lexists(candidate) for candidate in self.paths):
             raise ConfigError(f"Both project files exist: {self.paths[0]} and {self.paths[1]}")
         if not path.exists():
-            return []
+            return [], []
         try:
             values = json.loads(path.read_text())
+            templates = []
+            if isinstance(values, dict):
+                raw = values["templates"]
+                if not isinstance(raw, list) or any(
+                    not isinstance(t, dict) or not t.get("id") for t in raw
+                ):
+                    raise ValueError("Invalid stored templates")
+                templates = [_template(t) for t in raw]
+                _unique(templates)
+                values = values["projects"]
             if not isinstance(values, list):
                 raise ValueError("Expected a project list")
             if any(not isinstance(value, dict) or not value.get("id") for value in values):
@@ -51,9 +81,17 @@ class ProjectStore:
                 raise ValueError("Project identifiers and names must be unique")
         except (ValueError, TypeError, KeyError) as exc:
             raise ConfigError(f"Invalid project definitions: {exc}") from exc
-        return projects
+        _check_links(projects, templates)
+        return projects, templates
 
-    def update(self, value: dict[str, Any] | None, identifier: str = "") -> list[dict[str, Any]]:
+    def update(
+        self,
+        value: dict[str, Any] | None,
+        identifier: str = "",
+        *,
+        template: bool = False,
+        transfer: bool = False,
+    ) -> list[dict[str, Any]]:
         """Atomically save or delete one definition, retaining existing backups."""
         target = self.paths[0]
         # Use the original lock identity to serialize edits with older CLI versions.
@@ -61,49 +99,51 @@ class ProjectStore:
             source = self.path
             if source.is_symlink():
                 raise ConfigError("The project settings file cannot be a symlink")
-            projects = self.load()
-            if value is None:
+            projects, templates = self._read()
+            if template:
+                _edit_template(projects, templates, value, identifier, transfer)
+            elif value is None:
                 if not any(project["id"] == identifier for project in projects):
                     raise ConfigError(f"Unknown project: {identifier}")
                 projects = [project for project in projects if project["id"] != identifier]
             else:
                 project = validate(value)
-                if any(
-                    old["id"] != project["id"]
-                    and folded_path(old["name"]) == folded_path(project["name"])
-                    for old in projects
-                ):
-                    raise ConfigError("Project names must be unique")
                 projects = [old for old in projects if old["id"] != project["id"]]
                 projects.append(project)
-
-            target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            descriptor, temporary = tempfile.mkstemp(prefix=".mackeep-projects-", dir=target.parent)
-            try:
-                with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-                    stream.write(json.dumps(projects, indent=2) + "\n")
-                    stream.flush()
-                    os.fsync(stream.fileno())
-                backup = target.with_name(target.name + ".bak")
-                if backup.is_symlink():
-                    raise ConfigError("The project settings backup cannot be a symlink")
-                if source != target:
-                    # Publish without overwriting a concurrently created destination.
-                    # If interrupted, both files survive and load() reports the conflict.
-                    os.link(temporary, target)
-                    try:
-                        os.replace(source, backup)
-                    except OSError:
-                        if target.samefile(temporary):
-                            target.unlink()
-                        raise
-                else:
-                    if source.exists():
-                        shutil.copy2(source, backup)
-                    os.replace(temporary, target)
-            finally:
-                Path(temporary).unlink(missing_ok=True)
+                _unique(projects)
+            _check_links(projects, templates)
+            document = {"projects": projects, "templates": templates} if templates else projects
+            self._write(source, target, document)
         return projects
+
+    @staticmethod
+    def _write(source: Path, target: Path, document: Any) -> None:
+        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        descriptor, temporary = tempfile.mkstemp(prefix=".mackeep-projects-", dir=target.parent)
+        try:
+            with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+                stream.write(json.dumps(document, indent=2) + "\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            backup = target.with_name(target.name + ".bak")
+            if backup.is_symlink():
+                raise ConfigError("The project settings backup cannot be a symlink")
+            if source != target:
+                # Publish without overwriting a concurrently created destination.
+                # If interrupted, both files survive and load() reports the conflict.
+                os.link(temporary, target)
+                try:
+                    os.replace(source, backup)
+                except OSError:
+                    if target.samefile(temporary):
+                        target.unlink()
+                    raise
+            else:
+                if source.exists():
+                    shutil.copy2(source, backup)
+                os.replace(temporary, target)
+        finally:
+            Path(temporary).unlink(missing_ok=True)
 
 
 def validate(value: Any) -> dict[str, Any]:
@@ -141,7 +181,9 @@ def validate(value: Any) -> dict[str, Any]:
     enabled = value.get("enabled", True)
     if not isinstance(enabled, bool):
         raise ConfigError("Project enabled must be true or false")
+    links = _ids(value.get("templates", []))
     return {
+        **({"templates": links} if links else {}),
         "schema_version": SCHEMA_VERSION,
         "id": identifier,
         "name": name.strip(),
@@ -150,6 +192,102 @@ def validate(value: Any) -> dict[str, Any]:
         "exclude": exclude,
         "enabled": enabled,
     }
+
+
+type Record = dict[str, Any]
+
+
+def _ids(values: Any) -> list[str]:
+    if not isinstance(values, list) or not all(isinstance(item, str) for item in values):
+        raise ConfigError("Expected a list of identifiers")
+    return list(dict.fromkeys(values))
+
+
+def _unique(items: list[Record]) -> None:
+    if len({item["id"] for item in items}) != len(items) or len(
+        {folded_path(item["name"]) for item in items}
+    ) != len(items):
+        raise ConfigError("Names and identifiers must be unique")
+
+
+def _template(value: Record) -> Record:
+    if not isinstance(value, dict) or "templates" in value:
+        raise ConfigError("Expected a template object without nested templates")
+    rule = validate({**value, "root": "/"})
+    del rule["root"]
+    return rule
+
+
+def _check_links(projects: list[Record], templates: list[Record]) -> None:
+    known = {item["id"] for item in templates}
+    for project in projects:
+        if not known.issuperset(project.get("templates", [])):
+            raise ConfigError("Unknown project template")
+
+
+def _merge(project: Record, rules: list[Record]) -> Record:
+    result = project.copy()
+    paths: dict[str, str] = {}
+    patterns = []
+    for item in [project, *rules]:
+        for path in item["files"]:
+            paths.setdefault(os.path.normpath(path), path)
+        patterns.extend(item["exclude"])
+    result["files"] = list(paths.values())
+    # Last match wins, including re-exclusions after a negated pattern.
+    result["exclude"] = list(reversed(dict.fromkeys(reversed(patterns))))
+    return result
+
+
+def _resolve(project: Record, templates: list[Record]) -> Record:
+    links = set(project.get("templates", []))
+    return (
+        _merge(project, [t for t in templates if t["enabled"] and t["id"] in links])
+        if links
+        else project
+    )
+
+
+def _edit_template(
+    projects: list[Record],
+    templates: list[Record],
+    value: Record | None,
+    identifier: str,
+    transfer: bool,
+) -> None:
+    if value is not None:
+        rule = _template(value)
+        identifier = rule["id"]
+        # Editing or toggling a template must not change pattern precedence.
+        for index, existing in enumerate(templates):
+            if existing["id"] == identifier:
+                templates[index] = rule
+                break
+        else:
+            templates.append(rule)
+        _unique(templates)
+        if "projects" not in value:
+            return
+        members = set(_ids(value["projects"]))
+        if members.difference(project["id"] for project in projects):
+            raise ConfigError("Unknown template project")
+    else:
+        rule = next((t for t in templates if t["id"] == identifier), None)
+        if rule is None:
+            raise ConfigError("Unknown template")
+        templates.remove(rule)
+        members = set()
+    for project in projects:
+        links = project.get("templates", [])
+        if project["id"] in members:
+            if identifier not in links:
+                project["templates"] = [*links, identifier]
+        elif identifier in links:
+            if value is None and transfer:
+                project.update(_merge(project, [rule]))
+            links.remove(identifier)
+            if not links:
+                del project["templates"]
 
 
 class ProjectProfile(ApplicationProfile):
@@ -189,7 +327,7 @@ class ProjectProfile(ApplicationProfile):
             key = folded_path(self.project["name"])
             owners = {
                 owner
-                for owner, paths in BackupState(storage).owners.items()
+                for owner, paths in (self.restore_state or BackupState(storage)).owners.items()
                 if owner.startswith(PREFIX)
                 and any(
                     path.startswith("Project/") and folded_path(path.split("/", 2)[1]) == key

@@ -71,6 +71,7 @@ struct BackupView: View {
         } label: {
             Label(L10n.string("backup.restore"), systemImage: "arrow.down.circle")
         }
+        .accessibilityIdentifier("backup.restore")
         .disabled(model.isRunning)
         .fixedSize()
     }
@@ -117,6 +118,7 @@ struct BackupView: View {
         } label: {
             Label(L10n.string("backup.run"), systemImage: "arrow.up.circle")
         }
+        .accessibilityIdentifier("backup.run")
         .keyboardShortcut("b", modifiers: .command)
         .disabled(model.isRunning)
         .fixedSize()
@@ -152,13 +154,36 @@ struct BackupView: View {
                             ? "checkmark.circle" : "exclamationmark.triangle"
                     )
                     .foregroundStyle(record.succeeded ? theme.success : Color.red)
+                    .accessibilityIdentifier(record.succeeded ? "backup.success" : "backup.failure")
                 }
                 Spacer()
             }
             .padding(12)
 
+            if model.isRunning {
+                TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                    HStack {
+                        if let app = model.activeApplication {
+                            Text(verbatim: app).lineLimit(1).truncationMode(.middle)
+                        }
+                        let idle = timeline.date.timeIntervalSince(model.lastActivity) >= 10
+                        if model.activeApplication == nil || idle {
+                            Text(L10n.string("backup.awaiting"))
+                        }
+                        Spacer()
+                        Text(L10n.string("backup.processed", model.processedFiles))
+                            .monospacedDigit()
+                    }.font(.callout).foregroundStyle(theme.muted).padding(.horizontal, 12)
+                }
+            }
             if let message = model.lastRun?.message {
-                Text(message)
+                if message != L10n.string("backup.cancelled") {
+                    Label(
+                        L10n.string("backup.reviewError"), systemImage: "exclamationmark.triangle"
+                    )
+                    .font(.callout).padding(.horizontal, 12)
+                }
+                Text(verbatim: message)
                     .font(.callout)
                     .foregroundStyle(theme.muted)
                     .textSelection(.enabled)

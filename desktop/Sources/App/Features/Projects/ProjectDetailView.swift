@@ -3,10 +3,20 @@ import SwiftUI
 struct ProjectDetailView: View {
     @Environment(\.workspaceTheme) private var theme
     let project: MackeepProject
+    let templates: [ProjectTemplate]
+    private var files: [String] { project.effectiveFiles ?? project.files }
+    private var exclude: [String] { project.effectiveExclude ?? project.exclude }
+    private var sources: [String: [String]] {
+        var names: [String: [String]] = [:]
+        for rule in templates where rule.enabled && project.templates?.contains(rule.id) == true {
+            for file in rule.files { names[file, default: []].append(rule.name) }
+        }
+        return names
+    }
     let onEdit: () -> Void
     let onCopy: () -> Void
     let onDelete: () -> Void
-    @State private var size: Int?
+    @State private var scan: DetailScan?
     @State private var paths: [MackeepPath] = []
 
     var body: some View {
@@ -24,29 +34,31 @@ struct ProjectDetailView: View {
                     }
                 }
                 DetailMetrics(
-                    bytes: size, paths: project.files.count, exclusions: project.exclude.count)
+                    bytes: scan?.bytes, paths: files.count,
+                    exclusions: exclude.count)
                 DetailActions(edit: onEdit, copy: onCopy, delete: onDelete)
-                if paths.isEmpty && !project.files.isEmpty {
+                if paths.isEmpty && !files.isEmpty {
                     ProgressView()
                 } else {
-                    PathCard(files: paths)
+                    PathCard(files: paths, sources: sources)
                 }
-                ExclusionCard(
-                    patterns: project.exclude, root: URL(fileURLWithPath: project.root, isDirectory: true))
+                ExclusionCard(rows: scan?.exclusions, empty: exclude.isEmpty)
             }.padding(26)
         }
-        .task(id: [project.root] + project.files) { await estimateSize() }
+        .task(id: [[project.root], files, exclude]) { await estimateSize() }
     }
 
     private func estimateSize() async {
-        size = nil
+        scan = nil
         paths = []
         let project = project
+        let files = files
+        let exclude = exclude
         let worker = Task.detached(priority: .utility) {
             let root = URL(fileURLWithPath: project.root, isDirectory: true)
             var urls = Set<URL>()
             var entries = [MackeepPath]()
-            for path in project.files {
+            for path in files {
                 if Task.isCancelled { break }
                 let url = root.appendingPathComponent(path).standardizedFileURL
                 var directory: ObjCBool = false
@@ -65,13 +77,15 @@ struct ProjectDetailView: View {
         guard !Task.isCancelled else { return }
         paths = result.0
         let scan = Task.detached(priority: .utility) {
-            ApplicationsModel.combinedSize(of: result.1)
+            DetailScan.measure(
+                result.1, root: URL(fileURLWithPath: project.root, isDirectory: true),
+                patterns: exclude)
         }
         let total = await withTaskCancellationHandler {
             await scan.value
         } onCancel: {
             scan.cancel()
         }
-        if !Task.isCancelled { size = total }
+        if !Task.isCancelled { self.scan = total }
     }
 }

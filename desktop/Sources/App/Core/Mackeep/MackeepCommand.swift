@@ -3,6 +3,7 @@ import Foundation
 /// The error of a call to Mackeep.
 enum MackeepCommandError: LocalizedError {
     /// The tool cannot be run.
+    case timedOut(path: String)
     case cannotRun(path: String, error: Error)
 
     /// The tool failed.
@@ -13,6 +14,8 @@ enum MackeepCommandError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
+        case .timedOut(let path):
+            L10n.string("error.queryTimeout", path)
         case .cannotRun(let path, let error):
             "Cannot run \(path): \(error.localizedDescription)"
         case .failed(let path, let code, let message):
@@ -72,6 +75,7 @@ struct MackeepCommand: Sendable {
 
     /// The token that can stop the command.
     var cancellation: CommandCancellation?
+    var queryTimeout: TimeInterval = 20
 
     /// Run the tool and return what it writes on the standard output.
     ///
@@ -209,6 +213,12 @@ struct MackeepCommand: Sendable {
         } catch is CancellationError { throw CancellationError() } catch {
             throw MackeepCommandError.cannotRun(path: path, error: error)
         }
+        // Only read-only probes can be stopped immediately. Writes use cooperative cancellation.
+        let query = [
+            ["--version"], ["--json", "config"], ["--json", "list"],
+            ["--json", "projects", "list"], ["--json", "projects", "list", "--catalog"]
+        ].contains(arguments)
+        let deadline = query ? QueryDeadline(process: process, seconds: queryTimeout) : nil
         defer { cancellation?.forget() }
         let diagnostics = PipeData()
         let group = DispatchGroup()
@@ -225,6 +235,7 @@ struct MackeepCommand: Sendable {
         }
         process.waitUntilExit()
         group.wait()
+        if deadline?.finish() == true { throw MackeepCommandError.timedOut(path: path) }
         if cancellation?.isCancelled == true { throw CancellationError() }
         guard let text = String(data: data, encoding: .utf8) else {
             throw MackeepCommandError.invalidAnswer(path: path, message: "Output is not UTF-8")
@@ -234,6 +245,31 @@ struct MackeepCommand: Sendable {
             error: String(data: diagnostics.data, encoding: .utf8)
                 ?? "Command diagnostics are not UTF-8.",
             code: process.terminationStatus)
+    }
+
+    private final class QueryDeadline: @unchecked Sendable {
+        private let lock = NSLock()
+        private var timedOut = false
+        private var finished = false
+
+        init(process: Process, seconds: TimeInterval) {
+            let deadline = DispatchTime.now() + seconds
+            DispatchQueue.global().asyncAfter(deadline: deadline) { [weak self, weak process] in
+                guard let self, let process else { return }
+                lock.withLock {
+                    guard !self.finished, process.isRunning else { return }
+                    self.timedOut = true
+                    kill(process.processIdentifier, SIGKILL)
+                }
+            }
+        }
+
+        func finish() -> Bool {
+            lock.withLock {
+                finished = true
+                return timedOut
+            }
+        }
     }
 
     private struct CommandOutput {

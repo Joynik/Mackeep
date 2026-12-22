@@ -847,3 +847,61 @@ def test_an_unknown_detail_level_is_an_error(capsys):
 
     assert code != 0
     assert data["error"]["code"] == "error"
+
+
+def test_json_version(capsys):
+    """Version discovery must not require a configured storage."""
+    result, code = run_json(capsys, "--version")
+    assert code == 0
+    assert result["schema_version"] == SCHEMA_VERSION
+    assert result["version"]
+
+
+def test_restore_tracks_nested_changes(home, capsys):
+    write_app_config(home, "[application]\nname = Test\n[configuration_files]\napp\n")
+    local = home / "app"
+    saved = home / "storage/Mackeep/app"
+    local.mkdir()
+    saved.mkdir()
+    (saved / "one").write_text("A")
+
+    def preview():
+        result, code = run_json(capsys, "restore", "--dry-run")
+        assert code == 0
+        return result
+
+    original = preview()
+    assert original == preview()
+    (saved / "one").rename(saved / "two")
+    renamed = preview()
+    assert original != renamed
+    (local / "new").write_text("keep")
+    assert preview() != renamed
+    assert (local / "new").read_text() == "keep"
+
+
+def test_restore_reads_large_index_once(home, capsys, monkeypatch):
+    names = [f"demo-{i}" for i in range(12)]
+    for name in names:
+        write_app_config(
+            home, f"[application]\nname = {name}\n[configuration_files]\n{name}\n", name
+        )
+    cfg = home / ".mackeep.cfg"
+    cfg.write_text(cfg.read_text().replace("test-app", "\n".join(names)))
+    index = home / "storage/Mackeep/.mackeep-state/owners.json"
+    index.parent.mkdir()
+    owners = {"other": [f"dir/{i}" for i in range(10000)]}
+    index.write_text(json.dumps({"version": 1, "owners": owners}))
+    reads = []
+    load = json.load
+
+    def count(stream, **kwargs):
+        if str(stream.name) == str(index):
+            reads.append(stream.name)
+        return load(stream, **kwargs)
+
+    monkeypatch.setattr(json, "load", count)
+    result, code = run_json(capsys, "restore", "--dry-run")
+    assert code == 0
+    assert result["summary"]["apps"] == sorted(names)
+    assert len(reads) == 1

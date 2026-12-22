@@ -383,6 +383,28 @@ Project root/src/code.py → Backup/Project/<name>/src/code.py
 Project root/src/code.py ← Backup/Project/<name>/src/code.py
 ```
 
+### Shared templates
+
+Each project can reference several template UUIDs in `templates`. Templates have a unique name,
+relative `files`, `exclude` patterns and an `enabled` flag. Project and active template rules merge
+before preview, backup and restore. Duplicate entries are applied once. Exclusions apply across
+sources. Disabling a template preserves its links. Removing a link leaves local entries intact.
+
+```bash
+mackeep-cli --json projects templates save --project-data='{"name":"Base","files":[".agents",".env"],"exclude":["cache/"]}'
+mackeep-cli --json projects templates list
+mackeep-cli --json projects list --catalog
+```
+
+Save the template with its existing `id` to edit it. An optional `projects` array replaces its
+project links. Omitting it preserves them. The catalog separates local rules from `effectiveFiles`
+and `effectiveExclude` for linked projects. To delete a template, use
+`mackeep-cli projects templates delete UUID --transfer` to copy rules into each linked project, or
+use `--drop` to discard inherited rules. Neither operation touches existing files or snapshots. The
+next full backup uses the updated selection. Older CLI versions cannot edit a template catalog.
+
+### Backup scope
+
 Global `backup` and `restore` include checked projects only when `[projects] enabled = true`.
 Disabling projects retains all definitions and snapshots. Named application operations stay limited
 to that application. The `Project` backup namespace is protected against application entries that
@@ -425,9 +447,10 @@ one project regardless of its checkbox. Save and delete reject `--dry-run`.
 
 ## JSON interface
 
-`--json` is supported for `config`, `list`, `show`, `backup`, `restore`, `migrate`, and library
-commands. Stdout contains JSON only; diagnostics go to stderr. No prompts are asked. `--force-no` is
-implied unless `--force` is supplied. Check both JSON errors and process exit status.
+`--json --version` returns `schema_version` and `version`. JSON output is also supported for
+`config`, `list`, `show`, `backup`, `restore`, `migrate`, and library commands. Stdout contains JSON
+only; diagnostics go to stderr. No prompts are asked. `--force-no` is implied unless `--force` is
+supplied. Check both JSON errors and process exit status.
 
 ### Library commands
 
@@ -564,6 +587,11 @@ exists. `summary.files` counts copy actions, not all files in the filesystem.
 `truncated: true`, `limit`, and `action_digest`. The digest covers all actions, including omitted
 rows. Totals cover all visited actions. The limit does not stop traversal or bound all planning
 memory. Dry-run does not predict what a later interactive confirmation will accept.
+
+Restore previews with copy operations also return `action_digest` without truncation. The digest
+includes nested source and destination paths, file identity, permissions, size and timestamps. It
+skips excluded subtrees and does not follow nested symbolic links. Compare successive previews to
+detect changes before confirming a restore. This check does not lock files or hash their contents.
 
 ### Execution events and errors
 

@@ -7,6 +7,7 @@ import os
 import re
 import tempfile
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 from urllib.request import urlopen
@@ -15,6 +16,7 @@ from .config import Config, ConfigError
 from .constants import APPS_DIR
 from .jsonapi import SCHEMA_VERSION
 from .locking import storage_lock
+from .transaction import Transaction
 
 SOURCE = "https://raw.githubusercontent.com/Joynik/mackeep"
 MANIFEST_URL = f"{SOURCE}/library-index/library-manifest.json"
@@ -189,8 +191,12 @@ def check() -> dict[str, Any]:
     return _status(read_manifest())
 
 
+def _stage(path: str, *, content: bytes) -> None:
+    Path(path).write_bytes(content)
+
+
 def update(name: str | None = None) -> dict[str, Any]:
-    """Validate all changed downloads, then atomically replace each definition."""
+    """Validate all changed downloads, then install the batch with rollback."""
     manifest = read_manifest()
     if name is not None and f"{name}.cfg" not in manifest["files"]:
         raise ConfigError(f"Unknown library definition: {name}")
@@ -202,8 +208,8 @@ def update(name: str | None = None) -> dict[str, Any]:
         if not changes:
             return _status(manifest)
         target.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix=".download-", dir=target) as temporary:
-            staged = Path(temporary)
+        transaction = Transaction()
+        try:
             for change in changes:
                 filename = f"{change['name']}.cfg"
                 data = _download(
@@ -213,12 +219,15 @@ def update(name: str | None = None) -> dict[str, Any]:
                 if hashlib.sha256(data).hexdigest() != change["sha256"]:
                     raise ConfigError(f"Library checksum mismatch: {filename}")
                 validate_definition(data)
-                (staged / filename).write_bytes(data)
-            for change in changes:
-                filename = f"{change['name']}.cfg"
-                os.replace(staged / filename, target / filename)
+                transaction.prepare(str(target / filename), partial(_stage, content=data))
             hidden = hidden_definitions() - {f"{change['name']}.cfg" for change in changes}
-            _write_hidden(hidden, staged)
+            transaction.prepare(
+                str(target / "removed.json"),
+                partial(_stage, content=(json.dumps(sorted(hidden)) + "\n").encode()),
+            )
+            transaction.commit()
+        finally:
+            transaction.close()
     return _status(manifest)
 
 

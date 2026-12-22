@@ -17,6 +17,7 @@ struct ExclusionsEditorView: View {
     let isXDG: Bool
     var globalPatterns: [String] = []
     var projectRoot: URL?
+    var relativeRules = false
     @State private var preview: [String] = []
 
     /// The mask written by hand.
@@ -50,11 +51,13 @@ struct ExclusionsEditorView: View {
                     LeadingTextField(text: $mask, monospaced: true)
                         .appFieldStyle()
                         .accessibilityLabel(L10n.string("settings.exclusions.rule"))
+                        .accessibilityIdentifier("exclusions.input")
 
                     Button(L10n.string("editor.exclusions.mask.add")) {
                         addMask()
                     }
                     .buttonStyle(WorkspaceButton(primary: true))
+                    .accessibilityIdentifier("exclusions.add")
                     .disabled(mask.isEmpty)
                 }
             }
@@ -107,7 +110,7 @@ struct ExclusionsEditorView: View {
         }
         .task(id: mask + paths.map(\.id).joined(separator: "|")) {
             preview = []
-            guard !mask.isEmpty else { return }
+            guard !mask.isEmpty, !paths.isEmpty else { return }
             do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
             let roots = paths.map(\.url)
             let root = root
@@ -264,7 +267,7 @@ struct ExclusionsEditorView: View {
     /// Add the mask that is written by hand.
     private func addMask() {
         let pattern =
-            projectRoot == nil
+            projectRoot == nil && !relativeRules
             ? EditorPath.corrected(mask, isXDG: isXDG)
             : mask.trimmingCharacters(in: .whitespaces)
         guard !pattern.isEmpty, !patterns.contains(pattern) else { return }

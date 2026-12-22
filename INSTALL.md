@@ -31,16 +31,15 @@ Desktop requires macOS 15+ on Apple Silicon. Releases after 0.29.0 include their
 always uses the bundled copy. Upgrading Desktop replaces both components together. The standalone
 CLI remains available for macOS and Linux.
 
-Homebrew links `mackeep-cli` to the bundled executable. If you already use the CLI formula, you can
-keep it for independent terminal updates. To switch the terminal command to Desktop, run
-`brew unlink mackeep-cli` before installing or upgrading the cask. If the cask is already installed,
-run `brew reinstall --cask mackeep` after unlinking. Check with `which -a mackeep-cli`.
+Homebrew manages the `mackeep-cli` link inside its bin directory. If the standalone formula owns
+that command, run `brew unlink mackeep-cli` before installing or upgrading the cask. For an existing
+cask, run `brew reinstall --cask mackeep` after unlinking. Check `which -a mackeep-cli` for older
+links earlier in PATH. Once the bundled command works, you can remove the standalone formula with
+`brew uninstall --formula mackeep-cli`.
 
-For manual installation, drag `Mackeep.app` from the DMG into Applications. To use it from a shell,
-open Settings → Advanced → Install CLI for Terminal. This creates `~/.local/bin/mackeep-cli` without
-replacing existing commands. If needed, add `export PATH="$HOME/.local/bin:$PATH"` to your shell
-profile and open a new terminal. Keep the app in the same location for updates. When removing the
-app manually, remove the link only if it still points into Mackeep.app.
+For manual installation, drag `Mackeep.app` from the DMG into Applications. The DMG does not install
+a terminal command. You can run the bundled tool directly at
+`/Applications/Mackeep.app/Contents/Resources/mackeep-cli/mackeep-cli`.
 
 Release builds are signed ad-hoc and are not notarized. macOS may require explicit approval to open
 a downloaded build. See the [desktop guide](desktop/README.md) for behavior and build instructions.

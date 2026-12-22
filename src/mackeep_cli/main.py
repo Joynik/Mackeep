@@ -5,9 +5,12 @@ Keep your application settings in sync.
 Copyright (C) 2013-2025 Laurent Raufaste <http://glop.org/>
 
 Usage:
-  mackeep-cli [options] projects list
-  mackeep-cli [options] projects save --project-data=<json>
-  mackeep-cli [options] projects delete <project>
+  mackeep-cli [options] projects list [--catalog]
+  mackeep-cli [options] projects templates list
+  mackeep-cli [options] projects templates save --project-data=<json>
+  mackeep-cli [options] projects templates delete <project> (--transfer | --drop)
+  mackeep-cli [options] projects save --project-data=<json> [--catalog]
+  mackeep-cli [options] projects delete <project> [--catalog]
   mackeep-cli [options] projects backup [<project>]
   mackeep-cli [options] projects restore [<project>]
   mackeep-cli [options] list
@@ -34,7 +37,10 @@ Options:
   --summary                 Show a compact backup result instead of progress.
   -c --config-file=<path>   Specify custom config file path.
   --json                    Output machine-readable JSON.
-  --project-data=<json>      Project definition for projects save.
+  --project-data=<json>      Project or template definition.
+  --catalog                  Include templates and effective paths.
+  --transfer                 Keep template rules in linked projects.
+  --drop                     Remove inherited rules from linked projects.
   --detail=<level>          Detail level of the dry-run: entries or files.
   --max-actions=<n>         Maximum number of actions of the JSON dry-run.
   -v -V --version           Show version.
@@ -89,6 +95,7 @@ import json
 import os
 import re
 import signal
+import stat
 import sys
 import traceback
 from contextlib import redirect_stdout
@@ -170,6 +177,7 @@ class _Context:
     max_actions: int = 5000
     replace_backup: bool = True
     full_backup: bool = False
+    restore_state: BackupState | None = None
     backup_settings: dict[Path, bytes | None] = field(default_factory=dict)
 
 
@@ -297,6 +305,12 @@ def _preflight(
         }
     profiles = [(name, _make_profile(ctx, name, projects.get(name))) for name in sorted(app_names)]
     for name, profile in profiles:
+        if action == "copy_files_from_mackeep_folder":
+            if ctx.restore_state is None:
+                ctx.restore_state = BackupState(ctx.mckp.mackeep_folder)
+            profile.restore_state = ctx.restore_state
+            if ctx.dry_run and isinstance(ctx.reporter, _JsonReporter):
+                profile.track_restore = ctx.reporter.track_restore
         problem = None if name.startswith(PREFIX) else ctx.app_db.get_error(name)
         if problem and name in ctx.app_db.unsafe_paths:
             raise ConfigError(problem)
@@ -701,6 +715,37 @@ class _JsonReporter:
         self._last_copy: tuple[Any, Any, Any] | None = None
         self._stale_paths: set[str] = set()
         self._action_digest = hashlib.sha256()
+        self._tracked_restore = False
+
+    def track_restore(self, path: str, relative: str, profile: ApplicationProfile) -> None:
+        """Include nested source and destination changes in the confirmation token."""
+        self._tracked_restore = True
+        pending = [(path, relative)]
+        while pending:
+            current, entry = pending.pop()
+            try:
+                info = os.lstat(current)
+            except FileNotFoundError:
+                self._action_digest.update(json.dumps([current, None]).encode("ascii"))
+                continue
+            directory = stat.S_ISDIR(info.st_mode)
+            if profile.is_excluded(entry, directory):
+                continue
+            metadata = [
+                current,
+                info.st_dev,
+                info.st_ino,
+                info.st_mode,
+                info.st_size,
+                info.st_mtime_ns,
+                info.st_ctime_ns,
+            ]
+            self._action_digest.update(json.dumps(metadata).encode("ascii"))
+            if directory:
+                pending.extend(
+                    (os.path.join(current, name), os.path.join(entry, name))
+                    for name in sorted(os.listdir(current), reverse=True)
+                )
 
     def summary(self, app_names: set[str]) -> dict[str, Any]:
         """Return complete totals while retaining only a bounded action list."""
@@ -711,6 +756,8 @@ class _JsonReporter:
             "total_bytes": self.total_bytes,
             "files": self.total_files,
         }
+        if self._tracked_restore:
+            result["action_digest"] = self._action_digest.hexdigest()
         if self.total_actions > self.max_actions:
             result.update(
                 truncated=True,
@@ -1023,20 +1070,35 @@ def _cmd_projects(args: dict[str, Any], ctx: _Context, stream: TextIO | None) ->
                 value = json.loads(args["--project-data"])
             except ValueError as exc:
                 raise ConfigError("Invalid project JSON") from exc
-            result = store.update(value)
+            if not isinstance(value, dict):
+                raise ConfigError("Expected a JSON object")
+            result = store.update(value, template=args["templates"])
         else:
-            result = store.update(None, args["<project>"])
+            result = store.update(
+                None, args["<project>"], template=args["templates"], transfer=args["--transfer"]
+            )
         if stream is not None:
-            jsonapi.emit(result, stream)
+            jsonapi.emit(
+                store.catalog() if args["templates"] or args["--catalog"] else result, stream
+            )
         return
-    projects = store.load()
+    if args["list"] and (args["--catalog"] or args["templates"]):
+        catalog = store.catalog()
+        if stream is not None:
+            jsonapi.emit(catalog if args["--catalog"] else catalog["templates"], stream)
+        else:
+            for entry in catalog["templates"]:
+                print(entry["id"], entry["name"])
+        return
     if args["list"]:
+        projects = store.definitions()
         if stream is not None:
             jsonapi.emit(projects, stream)
         else:
             for project in projects:
                 print(f"{project['id']}  {project['name']}  {project['root']}")
         return
+    projects = store.load()
     if not ctx.mckp.config.projects_enabled:
         raise ConfigError("Projects are disabled in settings")
     identifier = args["<project>"]
@@ -1102,7 +1164,10 @@ def main() -> None:
     # The version is shown with -v, -V and --version. docopt only knows
     # one short option per line, so they are handled here.
     if any(argument in {"-v", "-V", "--version"} for argument in sys.argv[1:]):
-        print(f"Mackeep {VERSION}")
+        if "--json" in sys.argv[1:]:
+            jsonapi.emit({"schema_version": jsonapi.SCHEMA_VERSION, "version": VERSION}, sys.stdout)
+        else:
+            print(f"Mackeep {VERSION}")
         sys.exit(0)
 
     json_mode: bool = "--json" in sys.argv[1:]

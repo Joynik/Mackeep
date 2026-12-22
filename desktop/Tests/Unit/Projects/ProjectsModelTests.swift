@@ -23,10 +23,15 @@ final class ProjectsModelTests: XCTestCase {
         let script = """
             #!/bin/sh
             if [ -f "$STATE.fail" ]; then echo 'save failed' >&2; exit 1; fi
+            catalog() {
+                printf '{"schema_version":\(MackeepSchema.version),"templates":[],"projects":'
+                cat "$STATE"
+                printf '}'
+            }
             case "$3" in
-                list) cat "$STATE" ;;
-                save) printf '[%s]\\n' "${4#--project-data=}" > "$STATE"; cat "$STATE" ;;
-                delete) printf '[]\\n' > "$STATE"; cat "$STATE" ;;
+                list) catalog ;;
+                save) printf '[%s]\\n' "${4#--project-data=}" > "$STATE"; catalog ;;
+                delete) printf '[]\\n' > "$STATE"; catalog ;;
                 *) exit 2 ;;
             esac
             """

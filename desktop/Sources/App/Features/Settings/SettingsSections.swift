@@ -26,46 +26,6 @@ struct SecuritySettingsSection: View {
 
 }
 
-struct TerminalLinkRow: View {
-    @State private var command = TerminalLink.current.existing
-    @State private var failure: String?
-    private var installed: Bool {
-        let path = Bundle.main.bundleURL.path
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        return path.hasPrefix("/Applications/") || path.hasPrefix(home + "/Applications/")
-    }
-
-    var body: some View {
-        if let command {
-            LabeledContent("mackeep-cli") {
-                Text(command.path)
-                    .font(.callout.monospaced())
-                    .textSelection(.enabled)
-            }
-            let bin = command.deletingLastPathComponent().path
-            if bin == TerminalLink.current.directories.first?.path {
-                Text("export PATH=\"$HOME/.local/bin:$PATH\"")
-                    .font(.caption.monospaced())
-                    .textSelection(.enabled)
-            }
-        } else if installed {
-            LabeledContent("~/.local/bin/mackeep-cli") {
-                Button(L10n.string("settings.tool.install")) {
-                    do {
-                        command = try TerminalLink.current.install()
-                        failure = nil
-                    } catch {
-                        failure = error.localizedDescription
-                    }
-                }
-            }
-            if let failure {
-                Text(failure).foregroundStyle(.red)
-            }
-        }
-    }
-}
-
 /// The language and appearance controls.
 struct AppearanceSettingsSection: View {
     @Environment(\.colorScheme) private var scheme

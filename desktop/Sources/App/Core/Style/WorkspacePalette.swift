@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Persistent identifiers are independent of translated labels and macOS appearance.
 enum WorkspacePalette: String, CaseIterable, Identifiable {
-    case graphite, midnight, charcoal, dracula
+    case graphite, midnight, charcoal, grey, dracula
     case snow, mist, sage, sand
 
     var id: String { rawValue }
@@ -11,6 +11,7 @@ enum WorkspacePalette: String, CaseIterable, Identifiable {
         switch self {
         case .graphite: L10n.string("settings.palette.graphite")
         case .midnight: L10n.string("settings.palette.midnight")
+        case .grey: L10n.string("settings.palette.grey")
         case .charcoal: L10n.string("settings.palette.charcoal")
         case .dracula: L10n.string("settings.palette.dracula")
         case .snow: L10n.string("settings.palette.snow")
@@ -22,7 +23,7 @@ enum WorkspacePalette: String, CaseIterable, Identifiable {
 
     var isDark: Bool {
         switch self {
-        case .graphite, .midnight, .charcoal, .dracula: true
+        case .graphite, .midnight, .charcoal, .grey, .dracula: true
         case .snow, .mist, .sage, .sand: false
         }
     }
@@ -44,6 +45,12 @@ enum WorkspacePalette: String, CaseIterable, Identifiable {
                 dark: true, canvas: 0x191e28, panel: 0x1e2633, sidebar: 0x151c2b,
                 soft: 0x242d3b, input: 0x141c29, outline: 0x42526a, selection: 0x304d73,
                 button: 0x354359, accent: 0x3168ad, link: 0x8dbfff, muted: 0xafbdd2)
+        case .grey:
+            WorkspaceColors(
+                dark: true, canvas: 0x262626, panel: 0x303030, sidebar: 0x292929,
+                soft: 0x363636, input: 0x202020, outline: 0x555555, selection: 0x494949,
+                button: 0x444444, accent: 0x636363, link: 0xd9d9d9, muted: 0xbfbfbf,
+                monochrome: true)
         case .charcoal:
             WorkspaceColors(
                 dark: true, canvas: 0x19191b, panel: 0x222225, sidebar: 0x1c1c1f,
@@ -81,15 +88,20 @@ enum WorkspacePalette: String, CaseIterable, Identifiable {
 struct WorkspaceColors {
     let dark: Bool
     let canvas, panel, sidebar, soft, input, outline, selection, button, accent, link, muted: Color
-    var text: Color { dark ? Color(rgb: 0xf4f6fb) : Color(rgb: 0x20242c) }
-    var success: Color { Color(rgb: dark ? 0x55dba0 : 0x08774c) }
-    var destructive: Color { Color(rgb: dark ? 0xffbab4 : 0xa41b25) }
+    let monochrome: Bool
+    var text: Color {
+        monochrome ? Color(white: 0.96) : dark ? Color(rgb: 0xf4f6fb) : Color(rgb: 0x20242c)
+    }
+    var success: Color { monochrome ? link : Color(rgb: dark ? 0x55dba0 : 0x08774c) }
+    var destructive: Color { monochrome ? text : Color(rgb: dark ? 0xffbab4 : 0xa41b25) }
     var edge: Color { (dark ? Color.white : Color.black).opacity(0.11) }
 
     init(
         dark: Bool, canvas: Int, panel: Int, sidebar: Int, soft: Int, input: Int,
-        outline: Int, selection: Int, button: Int, accent: Int, link: Int, muted: Int
+        outline: Int, selection: Int, button: Int, accent: Int, link: Int, muted: Int,
+        monochrome: Bool = false
     ) {
+        self.monochrome = monochrome
         self.dark = dark
         self.canvas = Color(rgb: canvas)
         self.panel = Color(rgb: panel)

@@ -2528,67 +2528,67 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diese Anwendung hat keine Datei."
+            "value": "Keine Dateien oder Ordner."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This application has no file."
+            "value": "No files or folders yet."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta aplicación no tiene archivos."
+            "value": "No hay archivos ni carpetas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cette application n'a pas de fichier."
+            "value": "Aucun fichier ni dossier."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questa applicazione non ha file."
+            "value": "Nessun file o cartella."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このアプリにはファイルがありません。"
+            "value": "ファイルやフォルダはありません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 앱에는 파일이 없습니다."
+            "value": "파일 또는 폴더가 없습니다."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este aplicativo não tem arquivos."
+            "value": "Nenhum arquivo ou pasta."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "У этого приложения нет файлов."
+            "value": "Файлов и папок пока нет."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "У цього застосунку немає файлів."
+            "value": "Файлів і папок ще немає."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个应用没有文件。"
+            "value": "暂无文件或文件夹。"
           }
         }
       }
@@ -3669,6 +3669,77 @@
           "stringUnit": {
             "state": "translated",
             "value": "文件将被覆盖"
+          }
+        }
+      }
+    },
+    "backup.awaiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warte auf CLI…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for CLI…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperando a la CLI…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En attente de la CLI…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In attesa della CLI…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CLI の応答待ち…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CLI 응답 대기 중…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aguardando a CLI…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ожидание ответа CLI…"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очікування відповіді CLI…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在等待 CLI…"
           }
         }
       }
@@ -6337,6 +6408,77 @@
         }
       }
     },
+    "backup.processed": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verarbeitete Dateien: %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files processed: %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archivos procesados: %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fichiers traités : %lld"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File elaborati: %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "処理したファイル数：%lld"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "처리한 파일: %lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arquivos processados: %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обработано файлов: %lld"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оброблено файлів: %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已处理文件：%lld"
+          }
+        }
+      }
+    },
     "backup.restore": {
       "comment": "The string of the backup section",
       "extractionState": "manual",
@@ -7415,6 +7557,77 @@
         }
       }
     },
+    "backup.reviewError": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfe den Pfad und die Zugriffsrechte. Aktualisiere dann die Vorschau."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the path and permissions, then refresh the preview."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprueba la ruta y los permisos y actualiza la vista previa."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifiez le chemin et les autorisations, puis actualisez l’aperçu."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifica il percorso e i permessi, poi aggiorna l’anteprima."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスとアクセス権を確認してからプレビューを更新してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "경로와 권한을 확인한 후 미리보기를 새로 고치세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifique o caminho e as permissões e atualize a prévia."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте путь и права доступа. Затем обновите предварительный просмотр."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перевірте шлях і права доступу. Потім оновіть попередній перегляд."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请检查路径和权限，然后刷新预览。"
+          }
+        }
+      }
+    },
     "backup.run": {
       "comment": "The string of the backup section",
       "extractionState": "manual",
@@ -7915,6 +8128,77 @@
           "stringUnit": {
             "state": "translated",
             "value": "大小"
+          }
+        }
+      }
+    },
+    "details.unmatched": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Treffer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matches"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin coincidencias"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune correspondance"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna corrispondenza"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一致なし"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일치 항목 없음"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem correspondências"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет совпадений"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Немає збігів"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无匹配项"
           }
         }
       }
@@ -9294,67 +9578,67 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diese Anwendung hat keine Datei."
+            "value": "Keine Dateien oder Ordner."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This application has no file."
+            "value": "No files or folders yet."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta aplicación no tiene archivos."
+            "value": "No hay archivos ni carpetas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cette application n'a pas de fichier."
+            "value": "Aucun fichier ni dossier."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questa applicazione non ha file."
+            "value": "Nessun file o cartella."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このアプリにはファイルがありません。"
+            "value": "ファイルやフォルダはありません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 앱에는 파일이 없습니다."
+            "value": "파일 또는 폴더가 없습니다."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este aplicativo não tem arquivos."
+            "value": "Nenhum arquivo ou pasta."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "У этого приложения нет файлов."
+            "value": "Файлов и папок пока нет."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "У цього застосунку немає файлів."
+            "value": "Файлів і папок ще немає."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个应用没有文件。"
+            "value": "暂无文件或文件夹。"
           }
         }
       }
@@ -12670,6 +12954,77 @@
         }
       }
     },
+    "error.queryTimeout": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ antwortet nicht. Prüfe den CLI-Pfad und versuche es erneut."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ did not respond. Check the CLI path and try again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no responde. Comprueba la ruta de la CLI e inténtalo de nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ne répond pas. Vérifiez le chemin de la CLI et réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non risponde. Verifica il percorso della CLI e riprova."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ が応答しません。CLI のパスを確認して再試行してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 응답이 없습니다. CLI 경로를 확인하고 다시 시도하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ não respondeu. Verifique o caminho da CLI e tente novamente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ не отвечает. Проверьте путь к CLI и повторите попытку."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ не відповідає. Перевірте шлях до CLI та повторіть спробу."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 未响应。请检查 CLI 路径并重试。"
+          }
+        }
+      }
+    },
     "error.save.title": {
       "comment": "The title of the error when a file cannot be written",
       "extractionState": "manual",
@@ -15036,67 +15391,67 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein relativer Pfad pro Zeile. Verwende . für das gesamte Projekt. Ausschlüsse unterstützen dieselben Muster wie Anwendungen."
+            "value": "Relative Pfade einzeln hinzufügen. Ein Punkt steht für das gesamte Projekt."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter one relative path per line. Use . for the entire project. Exclusions support the same patterns as applications."
+            "value": "Add relative paths one at a time. Use . for the entire project."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una ruta relativa por línea. Usa . para todo el proyecto. Las exclusiones admiten los mismos patrones que las aplicaciones."
+            "value": "Añade rutas relativas una a una. Un punto indica el proyecto completo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un chemin relatif par ligne. Utilisez . pour tout le projet. Les exclusions acceptent les mêmes motifs que les applications."
+            "value": "Ajoutez les chemins relatifs un par un. Un point désigne tout le projet."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un percorso relativo per riga. Usa . per l’intero progetto. Le esclusioni supportano gli stessi modelli delle applicazioni."
+            "value": "Aggiungi un percorso relativo alla volta. Un punto indica tutto il progetto."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "相対パスを1行に1つ入力します。プロジェクト全体には . を使います。除外にはアプリケーションと同じパターンを使用できます。"
+            "value": "相対パスを1つずつ追加します。プロジェクト全体には . を使用します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "한 줄에 상대 경로 하나를 입력하세요. 전체 프로젝트에는 . 을 사용하세요. 제외 규칙은 앱과 같은 패턴을 지원합니다."
+            "value": "상대 경로를 하나씩 추가하세요. 점은 전체 프로젝트를 의미합니다."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Um caminho relativo por linha. Use . para todo o projeto. As exclusões aceitam os mesmos padrões dos aplicativos."
+            "value": "Adicione um caminho relativo por vez. Um ponto indica o projeto inteiro."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Один относительный путь на строку. Точка означает весь проект. Исключения поддерживают те же шаблоны, что и приложения."
+            "value": "Добавляйте относительные пути по одному. Точка означает весь проект."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Один відносний шлях на рядок. Крапка означає весь проєкт. Виключення підтримують ті самі шаблони, що й застосунки."
+            "value": "Додавайте відносні шляхи по одному. Крапка означає весь проєкт."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每行输入一个相对路径。使用 . 表示整个项目。排除规则支持与应用程序相同的模式。"
+            "value": "逐个添加相对路径。点号表示整个项目。"
           }
         }
       }
@@ -17975,6 +18330,78 @@
         }
       }
     },
+    "settings.palette.grey": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grey"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grey"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grey"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grey"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grey"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grey"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grey"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grey"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Грей"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Грей"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grey"
+          }
+        }
+      }
+    },
     "settings.palette.midnight": {
       "comment": "The string of the interface",
       "extractionState": "manual",
@@ -20063,78 +20490,6 @@
         }
       }
     },
-    "settings.tool.install": {
-      "comment": "The string of the interface",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "CLI für Terminal installieren"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Install CLI for Terminal"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Instalar CLI para Terminal"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Installer la CLI pour Terminal"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Installa CLI per Terminale"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ターミナル用 CLI をインストール"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "터미널용 CLI 설치"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Instalar CLI para o Terminal"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Установить CLI для терминала"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Установити CLI для термінала"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "为终端安装 CLI"
-          }
-        }
-      }
-    },
     "settings.tool.oldVersion": {
       "comment": "The string of the settings",
       "extractionState": "manual",
@@ -20923,6 +21278,582 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法确定桌面应用或CLI的版本。请检查两个组件是否正确安装。"
+          }
+        }
+      }
+    },
+    "templates.delete": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorlage „%@“ löschen?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete template “%@”?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar la plantilla «%@»?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer le modèle « %@ » ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminare il modello “%@”?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テンプレート「%@」を削除しますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘%@’ 템플릿을 삭제할까요?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir modelo “%@”?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить шаблон «%@»?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити шаблон «%@»?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除模板“%@”？"
+          }
+        }
+      }
+    },
+    "templates.delete.help": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dateien und Sicherungen bleiben erhalten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only settings change. Files and backups stay on disk."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los archivos y las copias de seguridad se conservan."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les fichiers et sauvegardes sont conservés."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File e backup restano sul disco."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルとバックアップは保持されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "파일 및 백업은 유지됩니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os arquivos e backups serão mantidos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменятся только настройки. Файлы и резервные копии останутся на диске."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файли та резервні копії залишаться на диску."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件和备份将保留。"
+          }
+        }
+      }
+    },
+    "templates.drop": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regeln aus Projekten entfernen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove rules from projects"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar reglas de los proyectos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer les règles des projets"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi regole dai progetti"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトから設定を削除"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로젝트에서 규칙 제거"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover regras dos projetos"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить настройки из проектов"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити налаштування з проєктів"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从项目移除规则"
+          }
+        }
+      }
+    },
+    "templates.hint": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relative Pfade hinzufügen. Die Vorschau verknüpft das Projekt nicht."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add paths relative to the project root. The preview does not connect a project."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade rutas relativas al proyecto. La vista previa no vincula el proyecto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoutez des chemins relatifs au projet. L’aperçu ne lie pas le projet."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi percorsi relativi al progetto. L’anteprima non collega il progetto."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトからの相対パスを追加します。プレビューでは関連付けません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로젝트 상대 경로를 추가하세요. 미리보기는 프로젝트를 연결하지 않습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicione caminhos relativos ao projeto. A prévia não vincula o projeto."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавляйте пути относительно папки проекта. Выбор проекта для просмотра не подключает шаблон."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Додавайте відносні шляхи. Вибір проєкту для перегляду не підключає шаблон."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加相对于项目根目录的路径。预览不会关联项目。"
+          }
+        }
+      }
+    },
+    "templates.name": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorlagenname"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Template name"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre de plantilla"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nom du modèle"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome modello"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テンプレート名"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "템플릿 이름"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome do modelo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Название шаблона"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Назва шаблону"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模板名称"
+          }
+        }
+      }
+    },
+    "templates.preview": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorschau mit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview using"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista previa con"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aperçu avec"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anteprima con"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレビュー用プロジェクト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미리 볼 프로젝트"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prévia com"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предпросмотр по проекту"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Попередній перегляд"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预览项目"
+          }
+        }
+      }
+    },
+    "templates.title": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorlagen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Templates"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plantillas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modèles"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modelli"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テンプレート"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "템플릿"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modelos"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шаблоны"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шаблони"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模板"
+          }
+        }
+      }
+    },
+    "templates.transfer": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regeln an Projekte übertragen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfer rules to projects"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transferir reglas a proyectos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transférer les règles aux projets"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trasferisci regole ai progetti"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトに設定を移す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로젝트로 규칙 이전"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transferir regras aos projetos"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Передать настройки проектам"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Передати налаштування проєктам"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将规则转移到项目"
           }
         }
       }

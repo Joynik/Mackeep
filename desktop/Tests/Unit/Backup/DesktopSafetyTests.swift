@@ -103,6 +103,29 @@ final class DesktopSafetyTests: XCTestCase {
         return command
     }
 
+    func testRestorePreservesNewLocalFileUntilPlanIsConfirmedAgain() async throws {
+        let command = try realCommand()
+        for name in ["app", "storage/Mackeep/app"] {
+            let folder = directory.appendingPathComponent(name)
+            try FileManager.default.removeItem(at: folder)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            try Data([1]).write(to: folder.appendingPathComponent("original"))
+        }
+        let model = BackupModel(
+            command: command,
+            historyStore: HistoryStore(url: directory.appendingPathComponent("history.json")))
+        model.dryRunRestore()
+        try await waitUntil("Preview") { !model.isRunning }
+        XCTAssertNotNil(model.plan)
+        let added = directory.appendingPathComponent("app/new")
+        try Data([2]).write(to: added)
+        model.restore()
+        try await waitUntil("Recheck") { !model.isRunning }
+        XCTAssertNotNil(model.presentedError)
+        XCTAssertNil(model.lastRun)
+        XCTAssertEqual(try Data(contentsOf: added), Data([2]))
+    }
+
     func testRealCLIHistoryIsMergedWithoutDuplicatingDesktopRecords() throws {
         let command = try realCommand()
         _ = try command.run(["backup", "--summary"])
@@ -234,5 +257,35 @@ final class DesktopSafetyTests: XCTestCase {
         XCTAssertEqual(
             try String(contentsOf: directory.appendingPathComponent("app"), encoding: .utf8),
             "local data")
+    }
+}
+
+extension DesktopSafetyTests {
+    @MainActor
+    func testTemplateLinksFromBothEditorsWithRealCLI() async throws {
+        let model = ProjectsModel(command: try realCommand())
+        let project = MackeepProject(name: "Test", root: directory.path, files: ["local"])
+        let saved = await model.save(project)
+        XCTAssertTrue(saved)
+        let rule = ProjectTemplate(
+            name: "Base", files: [".env"], exclude: ["cache"], projects: [project.id])
+        let created = await model.saveTemplate(rule)
+        XCTAssertTrue(created)
+        var linked = try XCTUnwrap(model.selectedProject)
+        XCTAssertEqual(linked.files, ["local"])
+        XCTAssertEqual(linked.effectiveFiles, ["local", ".env"])
+        XCTAssertEqual(linked.effectiveExclude, ["cache"])
+        linked.templates = []
+        _ = await model.save(linked)
+        XCTAssertTrue(model.members(of: rule.id).isEmpty)
+        linked.templates = [rule.id]
+        _ = await model.save(linked)
+        XCTAssertEqual(model.members(of: rule.id), [project.id])
+        await model.deleteTemplate(rule, transfer: true)
+        await model.load()
+        XCTAssertNil(model.presentedError)
+        XCTAssertEqual(model.selectedProject?.files, ["local", ".env"])
+        XCTAssertEqual(model.selectedProject?.exclude, ["cache"])
+        XCTAssertTrue(model.templates.isEmpty)
     }
 }

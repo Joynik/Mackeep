@@ -134,7 +134,6 @@ current macOS: symlinked preferences can fail on macOS 14+.
 - [Installation and upgrades](INSTALL.md)
 - [Configuration, exclusions, operation behavior, and JSON](doc/README.md)
 - [Desktop application](desktop/README.md)
-- [Architecture](doc/ARCHITECTURE.md)
 - [Development and tests](doc/develop.md)
 - [Contributing](.github/CONTRIBUTING.md)
 - [Release process](doc/release.md)

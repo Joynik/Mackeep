@@ -28,10 +28,16 @@ Backup configuration lives in the same INI files as the CLI (`~/.mackeep.cfg`, `
 or the locations reported by CLI configuration). Language, appearance, and onboarding state are
 desktop preferences in `UserDefaults`.
 
-Release builds use only the CLI in `Mackeep.app/Contents/Resources/mackeep-cli/`. Desktop checks the
-version and JSON capabilities before enabling operations. Reinstall the application if the bundled
-CLI is missing or incompatible. Debug builds can also use a standalone CLI in the standard Homebrew
-or system directories. The About panel shows both versions.
+Debug and Release use the bundled tool in `Mackeep.app/Contents/Resources/mackeep-cli/`. The About
+panel shows both versions. Desktop checks CLI compatibility before enabling operations. Homebrew
+manages the terminal command. See the [installation guide](../INSTALL.md).
+
+Choose Projects → Templates to create shared relative paths and exclusions. Use the same path list
+and exclusion editor as Applications. The preview project supplies the folder tree without changing
+membership. Select projects in the template editor or templates in the project editor. The switch
+suspends the template across projects without disconnecting them. When deleting a template, transfer
+its rules to all linked projects or remove the inherited rules. Neither choice deletes files from
+disk.
 
 See the [CLI reference](../doc/README.md) for replacement, cleanup, exclusions, and external-path
 behavior.
@@ -40,9 +46,9 @@ Selection saves finish before preview or execution; a failed save restores the p
 and prevents that operation. Editing an application does not enable it. Restore confirmation
 requires a successful preview for the same application scope. After pending selection saves finish,
 the app rechecks the configuration and plan. A changed result refreshes the preview and requires
-another confirmation. This is not a filesystem lock: changes to file contents, especially with
-unchanged sizes, can escape a plan comparison. External edits to an open definition require reload
-or explicit overwrite.
+another confirmation. The bundled CLI compares nested paths and metadata, including changes to local
+files since preview. Other processes can still edit files after the check. External edits to an open
+definition require reload or explicit overwrite.
 
 Cancellation stops previews immediately. During backup/restore it waits for the current application
 to finish, then stops before the next one. This requires a CLI advertising
@@ -50,7 +56,10 @@ to finish, then stops before the next one. This requires a CLI advertising
 wait for preparation to stop or the running CLI to finish safely; older tools are allowed to finish
 without a signal. An activity prevents idle system sleep and automatic termination during an
 operation. Force Quit, forced shutdown, and power loss are not covered. File-size estimates are
-calculated when an application is selected.
+calculated on selection and skip excluded subtrees. The same scan groups rules by matches. Version,
+configuration and list queries time out after 20 seconds. Backup and restore remain cooperatively
+cancellable. The progress view shows the active application, reported file count and a waiting
+indicator after ten seconds without an event.
 
 Dry runs, backups, and restores share an action table with an operation heading. Execution rows come
 from CLI events; up to 5,000 rows are shown, with a truncation notice and full-run totals. Backup
@@ -69,6 +78,7 @@ Use Xcode with a macOS SDK compatible with the sources and
 From the repository root:
 
 ```bash
+make binary    # Prepare the embedded CLI before generating the Xcode project
 cd desktop
 make build     # Generate the Xcode project and build Debug
 make test      # Unit and UI tests
@@ -93,9 +103,10 @@ signing for your own environment. UI tests need suitable signing and permission 
 
 `make test` builds a separate `com.joynik.mackeep.testing` application. The scheme sets
 `MACKEEP_TESTING=1`: unit tests use injected or disabled CLI discovery and temporary paths, while UI
-tests launch a fake CLI in their own temporary HOME. UI tests terminate only their test instance.
-For direct `xcodebuild test`, also set `MACKEEP_BUNDLE_IDENTIFIER=com.joynik.mackeep.testing`. Never
-give a test CLI access to production definitions or backups.
+tests use a temporary HOME with a fixture CLI or the repository CLI for the backup round trip. UI
+tests terminate only their test instance. For direct `xcodebuild test`, also set
+`MACKEEP_BUNDLE_IDENTIFIER=com.joynik.mackeep.testing`. Never give a test CLI access to production
+definitions or backups.
 
 For a local ad-hoc Release build:
 

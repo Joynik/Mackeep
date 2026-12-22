@@ -454,3 +454,97 @@ def test_project_migration_failure_keeps_legacy_file(home, project):
 
 def test_xdg_project_file_is_distinct(home):
     assert ProjectStore(str(home / "mackeep.cfg")).path == home / "mackeep-project.json"
+
+
+def test_template_cli_roundtrip(home, project, monkeypatch, capsys):
+    """The same links drive previews, backup and restore without flattening project data."""
+    import json
+
+    config = home / ".mackeep.cfg"
+    config.write_text(config.read_text() + "\n[projects]\nenabled = true\n")
+    (home / "storage/Mackeep").mkdir()
+    root = Path(project["root"])
+    (root / "shared").mkdir()
+    (root / "shared/code").write_text("before")
+    (root / "shared/cache").write_text("private")
+    project["files"] = []
+
+    def run(*args):
+        code, result = cli(monkeypatch, capsys, "projects", *args)
+        assert code == 0, result
+        return result[-1]
+
+    run("save", "--project-data=" + json.dumps(project))
+    rule = {"name": "Base", "files": ["shared"], "projects": [project["id"]]}
+    catalog = run("templates", "save", "--project-data=" + json.dumps(rule))
+    first = catalog["templates"][0]
+    second = {"name": "Language", "exclude": ["cache"], "files": ["shared"]}
+    catalog = run("templates", "save", "--project-data=" + json.dumps(second))
+    edited = run("list")[0]
+    edited["templates"].append(catalog["templates"][1]["id"])
+    run("save", "--project-data=" + json.dumps(edited))
+    item = run("list", "--catalog")["projects"][0]
+    assert item["files"] == []
+    assert item["effectiveFiles"] == ["shared"]
+    assert item["effectiveExclude"] == ["cache"]
+    run("backup")
+    backup = home / "storage/Mackeep/Project/Example/shared"
+    assert (backup / "code").read_text() == "before"
+    assert not (backup / "cache").exists()
+    (root / "shared/code").write_text("after")
+    run("--force", "restore", project["id"])
+    assert (root / "shared/code").read_text() == "before"
+    run("templates", "delete", first["id"], "--drop")
+    assert run("list")[0]["files"] == []
+    assert (backup / "code").exists()
+
+
+@pytest.mark.parametrize("transfer", [True, False])
+def test_template_lifecycle(home, project, transfer):
+    """Update all links, suspend globally, then transfer or drop only inherited rules."""
+    store = ProjectStore(str(home / ".mackeep.cfg"))
+    store.update(project)
+    other = {**project, "name": "Other", "id": str(uuid.uuid4())}
+    store.update(other)
+    rule = {
+        "name": "Base",
+        "id": str(uuid.uuid4()),
+        "files": ["src", ".env"],
+        "exclude": ["cache"],
+        "projects": [project["id"], other["id"]],
+    }
+    store.update(rule, template=True)
+    assert all(item["files"] == ["src", ".env"] for item in store.load())
+    store.update({**rule, "enabled": False}, template=True)
+    assert all(item["files"] == ["src"] and not item["exclude"] for item in store.load())
+    store.update({**rule, "files": ["updated"], "name": "Renamed"}, template=True)
+    assert all(item["files"] == ["src", "updated"] for item in store.load())
+    store.update(None, rule["id"], template=True, transfer=transfer)
+    for item in store.load():
+        assert "templates" not in item
+        assert item["files"] == (["src", "updated"] if transfer else ["src"])
+        assert item["exclude"] == (["cache"] if transfer else [])
+
+
+def test_invalid_template_edits_are_atomic(home, project):
+    """Invalid links and escaping paths must not modify the file."""
+    store = ProjectStore(str(home / ".mackeep.cfg"))
+    store.update(project)
+    before = store.path.read_bytes()
+    for value in ({"files": ["../outside"]}, {"projects": ["unknown"]}):
+        with pytest.raises(ConfigError):
+            store.update({"name": "Base", **value}, template=True)
+    with pytest.raises(ConfigError):
+        store.update({**project, "templates": ["missing"]})
+    assert store.path.read_bytes() == before
+
+
+def test_template_aliases_and_ordered_exclusions(home, project):
+    """A repeated exclusion after a negation still wins when template rules are merged."""
+    store = ProjectStore(str(home / ".mackeep.cfg"))
+    store.update({**project, "exclude": ["cache", "!cache"]})
+    rule = {"name": "Base", "files": ["./src/"], "exclude": ["cache"], "projects": [project["id"]]}
+    store.update(rule, template=True)
+    result = store.load()[0]
+    assert result["files"] == ["src"]
+    assert ProjectProfile(Mackeep(), result, True, False).is_excluded("cache")

@@ -31,6 +31,16 @@ final class AppEnvironmentTests: XCTestCase {
         XCTAssertEqual(next.appearance, .dark)
     }
 
+    func testGreyIsAnIndependentDarkPalette() {
+        let environment = AppEnvironment(defaults: preferences, discover: false)
+        environment.darkPalette = .grey
+        let restored = AppEnvironment(defaults: preferences, discover: false)
+        XCTAssertEqual(restored.darkPalette, .grey)
+        XCTAssertTrue(restored.darkPalette.colors.monochrome)
+        XCTAssertFalse(WorkspacePalette.charcoal.colors.monochrome)
+        XCTAssertEqual(WorkspacePalette.saved("grey", dark: false), .snow)
+    }
+
     func testIndependentPalettePreferences() {
         let environment = AppEnvironment(defaults: preferences, discover: false)
         environment.darkPalette = .graphite

@@ -95,7 +95,7 @@ final class ApplicationsModel {
     var filter: ApplicationFilter = .all
 
     /// The estimated size of the applications, in bytes.
-    var sizes: [String: Int] = [:]
+    var scans: [String: DetailScan] = [:]
 
     /// The error shown to the user, when there is one.
     var presentedError: AppError?

@@ -153,6 +153,7 @@ struct RestoreConfirmationView: View {
                     model.restore()
                 }
                 .keyboardShortcut(.defaultAction)
+                .accessibilityIdentifier("backup.restore.confirm")
                 .disabled(model.isRunning || !canRestore)
             }
         }

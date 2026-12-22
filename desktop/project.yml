@@ -12,7 +12,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MACKEEP_BUNDLE_IDENTIFIER: com.joynik.mackeep
-    MARKETING_VERSION: "0.30.0"
+    MARKETING_VERSION: "0.31.0"
     # The build number is not shown in the About window
     CURRENT_PROJECT_VERSION: ""
     # A real identity is needed to run the UI tests.
@@ -60,9 +60,6 @@ targets:
         com.apple.security.app-sandbox: false
         com.apple.security.cs.disable-library-validation: false
     settings:
-      configs:
-        Debug:
-          EXCLUDED_SOURCE_FILE_NAMES: mackeep-cli
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(MACKEEP_BUNDLE_IDENTIFIER)
         PRODUCT_NAME: Mackeep

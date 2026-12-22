@@ -71,6 +71,8 @@ class ApplicationProfile:
         self._sensitive_paths: set[str] = set()
         self._pending_events: list[tuple[str, dict[str, Any]]] | None = None
         self._staged_paths: dict[str, str] = {}
+        self.restore_state: BackupState | None = None
+        self.track_restore: Callable[[str, str, ApplicationProfile], None] | None = None
         self._restoring = False
         self._active_source = ""
         self.ownership_baseline: dict[str, list[str]] = {}
@@ -849,6 +851,9 @@ class ApplicationProfile:
             raise ConfigError(f"Cannot replace {destination} with a file: local exclusions exist")
         print(f"{'Recovering' if self._restoring else 'Backing up'} {filename} ...")
         if self.dry_run:
+            if self._restoring and self.track_restore:
+                self.track_restore(source, filename, self)
+                self.track_restore(destination, filename, self)
             self._plan_copy(source, destination, filename)
             if state:
                 self._report_stale(
@@ -972,7 +977,9 @@ class ApplicationProfile:
             "copy_files_to_mackeep_folder" if to_backup else "copy_files_from_mackeep_folder",
         )
         self._restore_modes = (
-            BackupState(self.mackeep.mackeep_folder).modes if not to_backup else {}
+            (self.restore_state or BackupState(self.mackeep.mackeep_folder)).modes
+            if not to_backup
+            else {}
         )
         state = BackupState(self.mackeep.mackeep_folder) if to_backup and self.app_name else None
         if state and not state.owners:

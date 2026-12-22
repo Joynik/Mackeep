@@ -40,6 +40,21 @@ struct ProjectEditorView: View {
                         title: L10n.string("section.projects.title"),
                         description: L10n.string("projects.paths.help"))
                 }
+                if !model.templates.isEmpty {
+                    Section(L10n.string("templates.title")) {
+                        ForEach(model.templates) { rule in
+                            Toggle(isOn: membership($project.templates, id: rule.id)) {
+                                HStack {
+                                    Text(rule.name)
+                                    if !rule.enabled {
+                                        Text(L10n.string("projects.filter.disabled"))
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                            }.toggleStyle(.checkbox)
+                        }
+                    }
+                }
                 Section {
                     PathEditorView(
                         title: L10n.string("editor.paths.title"),

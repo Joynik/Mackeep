@@ -77,6 +77,6 @@ extension ApplicationsModel {
         }
         if selectedApplication == nil { selection = visibleApplications.first?.name }
         sizeGeneration += 1
-        sizes = [:]
+        scans = [:]
     }
 }

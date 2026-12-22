@@ -53,6 +53,19 @@ final class MackeepCommandTests: XCTestCase {
         return url.path
     }
 
+    func testHungDiscoveryDoesNotBlockTheNextQuery() throws {
+        let path = try makeTool("#!/bin/sh\nexec /bin/sleep 5\n")
+        var command = MackeepCommand(path: path, home: directory.path)
+        command.queryTimeout = 0.2
+        XCTAssertThrowsError(try command.run(["--json", "config"])) { error in
+            guard case MackeepCommandError.timedOut = error else {
+                return XCTFail("Expected a query timeout, got \(error)")
+            }
+        }
+        _ = try makeTool("#!/bin/sh\necho ready\n")
+        XCTAssertEqual(try command.run(["--json", "list"]), "ready\n")
+    }
+
     func testTheOutputOfTheToolIsRead() throws {
         let path: String = try makeTool(
             """
@@ -201,34 +214,12 @@ final class MackeepCommandTests: XCTestCase {
         XCTAssertFalse(MackeepDiscovery.isExecutable("/does/not/exist"))
     }
 
-    func testBundleTakesPriorityAndReleaseNeverFallsBack() throws {
+    func testMissingBundleNeverUsesExternalCommand() throws {
         let external = try makeTool("#!/bin/sh\necho external\n")
         let bundled = directory.appendingPathComponent("embedded").path
         XCTAssertNil(MackeepDiscovery.find(bundled: bundled))
-        XCTAssertEqual(
-            MackeepDiscovery.find(bundled: bundled, fallback: [directory.path]), external)
         try FileManager.default.copyItem(atPath: external, toPath: bundled)
-        XCTAssertEqual(MackeepDiscovery.find(bundled: bundled, fallback: [directory.path]), bundled)
-    }
-
-    func testLinkSurvivesReplacementAndDoesNotOverwriteOtherCommands() throws {
-        let source = URL(fileURLWithPath: try makeTool("#!/bin/sh\necho old\n"))
-        let bin = directory.appendingPathComponent("bin")
-        let installer = TerminalLink(source: source, directories: [bin])
-        let link = try installer.install()
-        XCTAssertEqual(try installer.install(), link)
-        _ = try makeTool("#!/bin/sh\necho new\n")
-        XCTAssertEqual(try String(contentsOf: link, encoding: .utf8), "#!/bin/sh\necho new\n")
-        try FileManager.default.removeItem(at: link)
-        try "other".write(to: link, atomically: true, encoding: .utf8)
-        _ = try installer.install()
-        XCTAssertEqual(try String(contentsOf: link, encoding: .utf8), "other")
-        try FileManager.default.removeItem(at: link)
-        try FileManager.default.createSymbolicLink(
-            atPath: link.path, withDestinationPath: "missing")
-        _ = try installer.install()
-        XCTAssertEqual(
-            try FileManager.default.destinationOfSymbolicLink(atPath: link.path), "missing")
+        XCTAssertEqual(MackeepDiscovery.find(bundled: bundled), bundled)
     }
 
     func testBothPipesAreDrainedWithoutDeadlock() throws {

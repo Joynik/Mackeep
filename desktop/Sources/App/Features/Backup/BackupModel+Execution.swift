@@ -1,5 +1,10 @@
 import Foundation
 
+private struct OperationUpdate: Sendable {
+    let event: MackeepEvent
+    let processed: Int
+}
+
 private struct BackupExecutionResult: Sendable {
     let actions: [MackeepAction]
     let summary: MackeepSummary
@@ -119,10 +124,15 @@ extension BackupModel {
         canCancel = config.supportsSafeCancellation == true
         let arguments = commandArguments(name: name, application: application)
         let allowEmpty = allowsEmptySelection(config: config, application: application)
-        let (events, continuation) = AsyncStream<MackeepEvent>.makeStream(
+        let (events, continuation) = AsyncStream<OperationUpdate>.makeStream(
             bufferingPolicy: .bufferingNewest(256))
         let updates = Task {
-            for await event in events { handle(event) }
+            for await update in events {
+                activeApplication = update.event.app
+                processedFiles = update.processed
+                lastActivity = Date()
+                handle(update.event)
+            }
         }
         var cancellableCommand = command
         cancellableCommand.cancellation = token
@@ -197,13 +207,14 @@ extension BackupModel {
     /// Collect complete totals outside the bounded UI stream.
     nonisolated private static func execute(
         command: MackeepCommand, arguments: [String], allowEmpty: Bool,
-        continuation: AsyncStream<MackeepEvent>.Continuation
+        continuation: AsyncStream<OperationUpdate>.Continuation
     ) -> BackupExecutionResult {
         defer { continuation.finish() }
         var rows: [MackeepAction] = []
         var counts: [String: Int] = [:]
         var apps: Set<String> = []
         var files = 0
+        var processed = 0
         var bytes = 0
         var message: String?
         do {
@@ -217,7 +228,9 @@ extension BackupModel {
                     files += event.files ?? 0
                     bytes += event.bytes ?? 0
                 }
-                continuation.yield(event)
+                if event.action == "copy" { processed += 1 }
+                if event.event == "done" { processed = files }
+                continuation.yield(OperationUpdate(event: event, processed: processed))
             }
         } catch is CancellationError { message = "cancelled" } catch {
             message = error.localizedDescription
