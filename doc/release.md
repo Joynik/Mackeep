@@ -42,8 +42,11 @@ Only a new version tag such as `0.31.2` starts Release. Branch pushes and pull r
 jobs. The tag must match both CLI and Desktop versions.
 
 ```text
-Check → Python and Desktop tests → Library → CLI → Desktop → GitHub → Homebrew
+Check ┬→ Python tests ──────────┐
+      └→ CLI → Desktop tests ───┴→ Library → Desktop → GitHub → Homebrew
 ```
+
+Desktop tests and packaging extract the same signed macOS CLI archive published on GitHub.
 
 The library index updates only when its inputs change and the tagged commit is still at the tip of
 `master`. To retry a failure, rerun failed jobs in the original tag run.

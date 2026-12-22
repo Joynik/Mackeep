@@ -16,10 +16,10 @@ jobs = workflow.fetch("jobs")
 dependencies = {
   "quality" => [],
   "python" => ["quality"],
-  "desktop-unit" => ["quality"],
+  "desktop-unit" => ["build"],
   "library" => %w[python desktop-unit],
-  "build" => ["library"],
-  "desktop" => ["build"],
+  "build" => ["quality"],
+  "desktop" => ["library"],
   "release" => ["desktop"],
   "homebrew" => ["release"]
 }
@@ -35,4 +35,27 @@ end
 matrix = jobs.fetch("python").fetch("strategy").fetch("matrix").fetch("include")
 abort "Missing installation targets" unless matrix.map { |row| row.fetch("os") }.uniq.size == 7
 abort "Missing Python tests" unless matrix.count { |row| row["pytest"] } == 3
+build = jobs.fetch("build")
+targets = build.fetch("strategy").fetch("matrix").fetch("include")
+mac = targets.select { |row| row.fetch("os").start_with?("macos-") }
+abort "Expected one macOS CLI build" unless mac.size == 1 && mac.first["suffix"] == "macos-arm64"
+builders = jobs.values.flat_map { |job| job.fetch("steps") }.select do |step|
+  step["run"].to_s.match?(/make binary/)
+end
+abort "CLI must be built once per target" unless builders.size == 1 && build["steps"].include?(builders.first)
+
+consumers = %w[desktop-unit desktop].map do |name|
+  steps = jobs.fetch(name).fetch("steps")
+  download = steps.index { |step| step["uses"].to_s.start_with?("actions/download-artifact@") }
+  abort "Missing CLI download for #{name}" unless download
+  source = steps[download].fetch("with")
+  abort "Wrong CLI archive" unless source == { "name" => "mackeep-cli-macos-arm64", "path" => "dist-bin" }
+  extract = steps.fetch(download + 1).fetch("run")
+  abort "Missing CLI extraction" unless extract.include?('mackeep-cli-$GITHUB_REF_NAME-macos-arm64.tar.gz')
+  extract
+end
+abort "Desktop must reuse the tested CLI" unless consumers.uniq.size == 1
+abort "Packaging must skip CLI compilation" unless jobs["desktop"]["steps"].any? do |step|
+  step["run"] == "make package MACKEEP_PREBUILT_CLI=1"
+end
 puts "Release workflow checks passed"

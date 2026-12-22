@@ -91,95 +91,9 @@ jobs:
           uv sync --locked --dev
           uv run --no-sync python -m pytest --cov=mackeep --cov=mackeep_cli --cov-report=term
 
-  desktop-unit:
-    name: Test · Desktop
-    needs: quality
-    timeout-minutes: 20
-    runs-on: xcode-27
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-          python-version: "3.14"
-      - run: uv sync --locked --dev
-      - name: Build the embedded CLI for Desktop tests
-        run: make binary
-      - run: brew install xcodegen
-      - run: xcodegen generate --spec desktop/project.yml
-      - name: Run Swift unit and real-CLI integration tests
-        run: |
-          xcodebuild -project desktop/MackeepDesktop.xcodeproj -scheme MackeepDesktop \
-            -destination 'platform=macOS,arch=arm64' -derivedDataPath logs/desktop-tests \
-            MACKEEP_BUNDLE_IDENTIFIER=com.joynik.mackeep.testing CODE_SIGNING_ALLOWED=NO \
-            -only-testing:MackeepDesktopTests test
-
-  library:
-    name: Update · Library
-    needs: [python, desktop-unit]
-    concurrency:
-      group: library-index
-      cancel-in-progress: false
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          python-version: "3.14"
-      - run: uv sync --locked --dev
-      - name: Generate and publish the current library index
-        run: |
-          # Compare with the last published revision, even when several pushes overlapped.
-          if git show origin/library-index:library-manifest.json > "$RUNNER_TEMP/previous.json" 2>/dev/null; then
-            previous=$(jq -r '.revision' "$RUNNER_TEMP/previous.json")
-            if [[ "$previous" =~ ^[0-9a-f]{40}$ ]] && git diff --quiet "$previous" HEAD -- \
-              src/mackeep/applications src/mackeep/library.py src/mackeep/jsonapi.py \
-              tools/generate_library_manifest.py tests/test_catalog.py tests/test_library_manifest.py \
-              .github/workflows/release.yaml; then
-              exit 0
-            fi
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          uv run --no-sync python tools/generate_library_manifest.py \
-            --revision "$(git rev-parse HEAD)" --output "$RUNNER_TEMP/library-manifest.json"
-          for attempt in 1 2 3; do
-            # A late job must never roll the catalog back to an older commit.
-            current=$(git ls-remote --exit-code origin refs/heads/master)
-            if [[ "${current%%[[:space:]]*}" != "$GITHUB_SHA" ]]; then
-              exit 0
-            fi
-            index_ref="$(git ls-remote --heads origin refs/heads/library-index)"
-            if [ -n "$index_ref" ]; then
-              git fetch origin refs/heads/library-index
-              git checkout --detach FETCH_HEAD
-            else
-              git checkout --orphan "library-index-${GITHUB_RUN_ID}-${attempt}"
-              git rm -rf --ignore-unmatch .
-            fi
-            cp "$RUNNER_TEMP/library-manifest.json" library-manifest.json
-            git add library-manifest.json
-            if git diff --cached --quiet; then
-              exit 0
-            fi
-            git commit -m "Update library index"
-            if git push origin HEAD:refs/heads/library-index; then
-              exit 0
-            fi
-          done
-          echo "Library index could not be published after concurrent pushes" >&2
-          exit 1
-
   build:
     name: Build · CLI · ${{ matrix.suffix }}
-    needs: library
+    needs: quality
     timeout-minutes: 60
     strategy:
       matrix:
@@ -260,9 +174,101 @@ jobs:
           compression-level: 0
           path: dist/*.tar.gz
 
+  desktop-unit:
+    name: Test · Desktop
+    needs: build
+    timeout-minutes: 20
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          python-version: "3.14"
+      - run: uv sync --locked --dev
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: mackeep-cli-macos-arm64
+          path: dist-bin
+
+      - name: Extract the tested macOS CLI
+        run: tar -xzf "dist-bin/mackeep-cli-$GITHUB_REF_NAME-macos-arm64.tar.gz" -C dist-bin
+
+      - run: brew install xcodegen
+      - run: xcodegen generate --spec desktop/project.yml
+      - name: Run Swift unit and real-CLI integration tests
+        run: |
+          xcodebuild -project desktop/MackeepDesktop.xcodeproj -scheme MackeepDesktop \
+            -destination 'platform=macOS,arch=arm64' -derivedDataPath logs/desktop-tests \
+            MACKEEP_BUNDLE_IDENTIFIER=com.joynik.mackeep.testing CODE_SIGNING_ALLOWED=NO \
+            -only-testing:MackeepDesktopTests test
+
+  library:
+    name: Update · Library
+    needs: [python, desktop-unit]
+    concurrency:
+      group: library-index
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+      - run: uv sync --locked --dev
+      - name: Generate and publish the current library index
+        run: |
+          # Compare with the last published revision, even when several pushes overlapped.
+          if git show origin/library-index:library-manifest.json > "$RUNNER_TEMP/previous.json" 2>/dev/null; then
+            previous=$(jq -r '.revision' "$RUNNER_TEMP/previous.json")
+            if [[ "$previous" =~ ^[0-9a-f]{40}$ ]] && git diff --quiet "$previous" HEAD -- \
+              src/mackeep/applications src/mackeep/library.py src/mackeep/jsonapi.py \
+              tools/generate_library_manifest.py tests/test_catalog.py tests/test_library_manifest.py \
+              .github/workflows/release.yaml; then
+              exit 0
+            fi
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          uv run --no-sync python tools/generate_library_manifest.py \
+            --revision "$(git rev-parse HEAD)" --output "$RUNNER_TEMP/library-manifest.json"
+          for attempt in 1 2 3; do
+            # A late job must never roll the catalog back to an older commit.
+            current=$(git ls-remote --exit-code origin refs/heads/master)
+            if [[ "${current%%[[:space:]]*}" != "$GITHUB_SHA" ]]; then
+              exit 0
+            fi
+            index_ref="$(git ls-remote --heads origin refs/heads/library-index)"
+            if [ -n "$index_ref" ]; then
+              git fetch origin refs/heads/library-index
+              git checkout --detach FETCH_HEAD
+            else
+              git checkout --orphan "library-index-${GITHUB_RUN_ID}-${attempt}"
+              git rm -rf --ignore-unmatch .
+            fi
+            cp "$RUNNER_TEMP/library-manifest.json" library-manifest.json
+            git add library-manifest.json
+            if git diff --cached --quiet; then
+              exit 0
+            fi
+            git commit -m "Update library index"
+            if git push origin HEAD:refs/heads/library-index; then
+              exit 0
+            fi
+          done
+          echo "Library index could not be published after concurrent pushes" >&2
+          exit 1
+
   desktop:
     name: Build · Desktop
-    needs: build
+    needs: library
     timeout-minutes: 60
     # The image with the newest Xcode is used: an application built with an
     # old SDK keeps the old design of macOS, even on a new system. The image

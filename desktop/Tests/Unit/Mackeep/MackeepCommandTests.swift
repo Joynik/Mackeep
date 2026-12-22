@@ -54,7 +54,16 @@ final class MackeepCommandTests: XCTestCase {
     }
 
     func testHungDiscoveryDoesNotBlockTheNextQuery() throws {
-        let path = try makeTool("#!/bin/sh\nexec /bin/sleep 5\n")
+        let path = try makeTool(
+            """
+            #!/bin/sh
+            case "$*" in
+              "--json config") exec /bin/sleep 5 ;;
+              "--json list") echo ready ;;
+              *) exit 1 ;;
+            esac
+            """
+        )
         var command = MackeepCommand(path: path, home: directory.path)
         command.queryTimeout = 0.2
         XCTAssertThrowsError(try command.run(["--json", "config"])) { error in
@@ -62,7 +71,6 @@ final class MackeepCommandTests: XCTestCase {
                 return XCTFail("Expected a query timeout, got \(error)")
             }
         }
-        _ = try makeTool("#!/bin/sh\necho ready\n")
         XCTAssertEqual(try command.run(["--json", "list"]), "ready\n")
     }
 
