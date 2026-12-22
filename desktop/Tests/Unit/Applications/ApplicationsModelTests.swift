@@ -284,6 +284,28 @@ final class DetailPathTests: XCTestCase {
         }
     }
 
+    func testEditorOrderGroupsByPresenceTypeAndNaturalName() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let manager = FileManager.default
+        try manager.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? manager.removeItem(at: root) }
+        for folder in ["Z10", "Z2"] {
+            try manager.createDirectory(
+                at: root.appendingPathComponent(folder), withIntermediateDirectories: true)
+        }
+        try Data().write(to: root.appendingPathComponent("A.txt"))
+        let names = ["B.txt", "Z10", "A.txt", "Missing/", "Z2"]
+        let items = names.map { EditorPath(path: $0, projectRoot: root) }
+        let expected = ["Z2", "Z10", "A.txt", "Missing/", "B.txt"]
+        XCTAssertEqual(EditorPath.displayOrder(items).map(\.path), expected)
+        XCTAssertEqual(names.map { DetailPath.exclusion($0, root: root) }.sorted().map(\.path), expected)
+        XCTAssertEqual(
+            EditorPath.displayOrder(items, previewAvailable: false).map(\.path),
+            ["Missing/", "Z2", "Z10", "A.txt", "B.txt"])
+        XCTAssertFalse(DetailPath.exclusion("A.txt", root: nil).exists)
+        XCTAssertEqual(items.map(\.path), names)
+    }
+
     func testAnchoredExclusionUsesSelectedRoot() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(
             UUID().uuidString, isDirectory: true)

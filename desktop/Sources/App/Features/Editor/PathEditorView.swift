@@ -88,7 +88,10 @@ struct PathEditorView: View {
                     .font(.caption)
                     .foregroundStyle(theme.muted)
             } else {
-                ForEach(paths.filter { !isNested($0) }) { path in
+                ForEach(
+                    EditorPath.displayOrder(
+                        paths.filter { !isNested($0) }, previewAvailable: previewAvailable)
+                ) { path in
                     HStack(spacing: 8) {
                         if offersSQLite(path) {
                             sqliteToggle(path, nested: false)
@@ -174,12 +177,14 @@ private struct SQLiteChildren<Row: View>: View {
         let selected = paths.filter { $0.usesSQLite && $0.path.hasPrefix(prefix) }
         let known = Set(paths.map(\.path))
         let found = matches.map { prefix + $0 }.filter { !known.contains($0) }
-        return (selected + found.map { EditorPath(path: $0, isXDG: folder.isXDG) })
+        let items = selected + found.map { EditorPath(path: $0, isXDG: folder.isXDG) }
+        return EditorPath.displayOrder(
+            items
             .filter { child in
                 !paths.contains { parent in
                     parent.path.hasPrefix(prefix) && child.path.hasPrefix(parent.path + "/")
                 }
-            }.sorted { $0.path < $1.path }
+            })
     }
 
     var body: some View {

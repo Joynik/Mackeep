@@ -34,7 +34,7 @@ struct ExclusionsEditorView: View {
                     .font(.caption)
                     .foregroundStyle(theme.muted)
             } else {
-                ForEach(paths) { path in
+                ForEach(EditorPath.displayOrder(paths)) { path in
                     if path.url.hasDirectoryPath {
                         folder(path, matcher: matcher)
                     }
@@ -91,7 +91,7 @@ struct ExclusionsEditorView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.string("editor.exclusions.current"))
                         .font(.subheadline.weight(.semibold))
-                    ForEach(patterns, id: \.self) { pattern in
+                    ForEach(displayPatterns, id: \.self) { pattern in
                         HStack(spacing: 8) {
                             Text(pattern)
                                 .font(.caption.monospaced())
@@ -132,6 +132,12 @@ struct ExclusionsEditorView: View {
             }
             if !Task.isCancelled { preview = files }
         }
+    }
+
+    // Glob rules remain in their original evaluation order.
+    private var displayPatterns: [String] {
+        let base = relativeRules ? projectRoot : root
+        return patterns.map { DetailPath.exclusion($0, root: base) }.sorted().map(\.path)
     }
 
     /// The root of the files of the section.
@@ -234,7 +240,11 @@ struct ExclusionsEditorView: View {
                 includingPropertiesForKeys: nil,
                 options: [.skipsHiddenFiles]
             )) ?? []
-        return contents.sorted { $0.lastPathComponent < $1.lastPathComponent }
+        return contents.sorted {
+            if $0.hasDirectoryPath != $1.hasDirectoryPath { return $0.hasDirectoryPath }
+            return $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent)
+                == .orderedAscending
+        }
     }
 
     /// Exclude an item of a folder.

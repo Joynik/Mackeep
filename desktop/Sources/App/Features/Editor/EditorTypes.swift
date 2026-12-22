@@ -51,6 +51,19 @@ struct EditorPath: Identifiable, Equatable {
 
     var id: String { "\(isXDG ? "xdg:" : "home:")\(path)" }
 
+    /// Resolve each type once before sorting. Never probe HOME for a template without a preview.
+    static func displayOrder(_ paths: [Self], previewAvailable: Bool = true) -> [Self] {
+        paths.map { item in
+            var directory: ObjCBool = false
+            let exists = previewAvailable
+                && FileManager.default.fileExists(atPath: item.url.path, isDirectory: &directory)
+            let key = DetailPath(
+                MackeepPath(path: item.path, exists: exists, isDir: directory.boolValue),
+                xdg: item.isXDG)
+            return (item, key)
+        }.sorted { $0.1 < $1.1 }.map { $0.0 }
+    }
+
     /// Whether the path exists.
     var exists: Bool {
         FileManager.default.fileExists(atPath: url.path)

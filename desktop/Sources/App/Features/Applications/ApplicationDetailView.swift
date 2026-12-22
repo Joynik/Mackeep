@@ -126,7 +126,10 @@ struct DetailPath: Comparable, Sendable {
         return !lhs.xdg && rhs.xdg
     }
 
-    static func exclusion(_ pattern: String, root: URL) -> Self {
+    static func exclusion(_ pattern: String, root: URL?) -> Self {
+        guard let root else {
+            return Self(MackeepPath(path: pattern, exists: false, isDir: false))
+        }
         let relative = pattern.hasPrefix("!") ? String(pattern.dropFirst()) : pattern
         let url = root.appendingPathComponent(String(relative.drop(while: { $0 == "/" })))
         var directory: ObjCBool = false
