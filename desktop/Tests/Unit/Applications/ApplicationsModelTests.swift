@@ -270,3 +270,24 @@ final class ApplicationsModelTests: XCTestCase {
         XCTAssertEqual(saved.appsToIgnore, [])
     }
 }
+
+final class DetailPathTests: XCTestCase {
+    func testDisplayOrder() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(
+            UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("Z.folder"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data().write(to: root.appendingPathComponent("LICENSE"))
+        var rows = ["a.txt", "Z.folder", "LICENSE", "missing/", "b/cache", "*.log"].map {
+            DetailPath.exclusion($0, root: root)
+        }
+        rows.append(DetailPath(MackeepPath(path: "z/A10", exists: true, isDir: true)))
+        rows.append(DetailPath(MackeepPath(path: "A2", exists: true, isDir: true), xdg: true))
+        let sorted = rows.sorted()
+        XCTAssertTrue(sorted[0].xdg)
+        XCTAssertEqual(
+            sorted.map(\.path),
+            ["A2", "z/A10", "Z.folder", "LICENSE", "b/cache", "missing/", "*.log", "a.txt"])
+    }
+}

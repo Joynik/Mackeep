@@ -31,7 +31,8 @@ struct ProjectDetailView: View {
                 } else {
                     PathCard(files: paths)
                 }
-                ExclusionCard(patterns: project.exclude)
+                ExclusionCard(
+                    patterns: project.exclude, root: URL(fileURLWithPath: project.root, isDirectory: true))
             }.padding(26)
         }
         .task(id: [project.root] + project.files) { await estimateSize() }

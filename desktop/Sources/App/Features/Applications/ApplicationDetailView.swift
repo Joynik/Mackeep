@@ -52,7 +52,9 @@ struct ApplicationDetailView: View {
                         }
                     })
                 PathCard(files: application.files, xdg: application.xdgFiles)
-                ExclusionCard(patterns: patterns)
+                ExclusionCard(
+                    patterns: application.exclude ?? [], root: EditorPath.homeDirectory,
+                    xdg: application.xdgExclude ?? [])
             }.padding(26)
         }
         .task(id: model.sizeGeneration) { await model.estimateSize(for: application) }
@@ -91,6 +93,42 @@ struct DetailActions: View {
     }
 }
 
+struct DetailPath: Comparable {
+    let path: String
+    let exists: Bool
+    let directory: Bool
+    let xdg: Bool
+    let name: String
+
+    init(_ file: MackeepPath, xdg: Bool = false) {
+        path = file.path
+        exists = file.exists
+        self.xdg = xdg
+        name = (path as NSString).lastPathComponent
+        // Missing entries have no filesystem type. Use the spelling as a display hint.
+        directory = file.isDir || (!exists && (path.hasSuffix("/") ||
+            ((name as NSString).pathExtension.isEmpty && !name.contains("*"))))
+    }
+
+    static func < (lhs: Self, rhs: Self) -> Bool {
+        if lhs.exists != rhs.exists { return lhs.exists }
+        if lhs.directory != rhs.directory { return lhs.directory }
+        let order = lhs.name.localizedStandardCompare(rhs.name)
+        if order != .orderedSame { return order == .orderedAscending }
+        if lhs.path != rhs.path { return lhs.path < rhs.path }
+        return !lhs.xdg && rhs.xdg
+    }
+
+    static func exclusion(_ pattern: String, root: URL) -> Self {
+        let relative = pattern.hasPrefix("!") ? String(pattern.dropFirst()) : pattern
+        let url = URL(fileURLWithPath: relative, relativeTo: root)
+        var directory: ObjCBool = false
+        let exists = !relative.isEmpty && !relative.contains(where: { "*?[".contains($0) })
+            && FileManager.default.fileExists(atPath: url.path, isDirectory: &directory)
+        return Self(MackeepPath(path: pattern, exists: exists, isDir: directory.boolValue))
+    }
+}
+
 struct PathCard: View {
     @Environment(\.workspaceTheme) private var theme
     let files: [MackeepPath]
@@ -103,29 +141,28 @@ struct PathCard: View {
                         14)
             } else {
                 VStack(spacing: 0) {
-                    rows(files, external: false)
-                    rows(xdg, external: true)
+                    rows((files.map { DetailPath($0) } + xdg.map { DetailPath($0, xdg: true) }).sorted())
                 }
             }
         }
     }
-    private func rows(_ paths: [MackeepPath], external: Bool) -> some View {
+    private func rows(_ paths: [DetailPath]) -> some View {
         ForEach(Array(paths.enumerated()), id: \.offset) { index, file in
-            if index > 0 || (external && !files.isEmpty) { Divider() }
+            if index > 0 { Divider() }
             HStack(spacing: 12) {
                 Image(
                     systemName: file.exists
-                        ? (file.isDir ? "folder.fill" : "doc.text") : "questionmark.folder"
+                        ? (file.directory ? "folder.fill" : "doc.text") : "questionmark.folder"
                 )
                 .foregroundStyle(file.exists ? theme.link : Color.orange).frame(width: 18)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text((file.path as NSString).lastPathComponent).font(.body.weight(.medium))
+                    Text(file.name).font(.body.weight(.medium))
                     if file.path.contains("/") {
                         Text(file.path).font(.caption.monospaced()).foregroundStyle(theme.muted)
                     }
                 }.lineLimit(1).truncationMode(.middle).textSelection(.enabled).help(file.path)
                 Spacer(minLength: 0)
-                if external { Text(".config").font(.caption).foregroundStyle(theme.muted) }
+                if file.xdg { Text(".config").font(.caption).foregroundStyle(theme.muted) }
             }.padding(.horizontal, 14).padding(.vertical, 11)
         }
     }
@@ -134,17 +171,32 @@ struct PathCard: View {
 struct ExclusionCard: View {
     @Environment(\.workspaceTheme) private var theme
     let patterns: [String]
+    let root: URL
+    var xdg: [String] = []
+    @State private var ordered: [String] = []
+
     var body: some View {
         CardView(title: L10n.string("applications.exclusions.title")) {
             VStack(alignment: .leading, spacing: 7) {
-                if patterns.isEmpty {
+                if patterns.isEmpty && xdg.isEmpty {
                     Text(L10n.string("applications.exclusions.empty")).foregroundStyle(
                         theme.muted)
                 }
-                ForEach(Array(patterns.enumerated()), id: \.offset) { _, pattern in
+                ForEach(Array(ordered.enumerated()), id: \.offset) { _, pattern in
                     Text(pattern).font(.callout.monospaced()).textSelection(.enabled)
                 }
             }.padding(14)
+        }
+        .task(id: [[root.path], patterns, xdg]) {
+            ordered = []
+            let xdgRoot = EditorPath.xdgDirectory
+            let worker = Task.detached(priority: .utility) { [patterns, root, xdg] in
+                let home = patterns.map { DetailPath.exclusion($0, root: root) }
+                let config = xdg.map { DetailPath.exclusion($0, root: xdgRoot) }
+                return (home + config).sorted().map(\.path)
+            }
+            let result = await worker.value
+            if !Task.isCancelled { ordered = result }
         }
     }
 }
