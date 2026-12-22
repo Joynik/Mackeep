@@ -44,7 +44,7 @@ TOOLS.md
 STANDARDS.md
 SKILLS.md
 TEST.md
-/ARCHITECTURE.md
+ARCHITECTURE.md
 .deps-check
 
 # Python
@@ -93,5 +93,8 @@ htmlcov/
 /artifacts/
 /dist-bin/
 /.build-venv/
+
+# Docs
+!doc/ARCHITECTURE.md
 
 # </user>
