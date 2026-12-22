@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.31.2 — 2026-12-22
+
+### Changed
+
+- This release includes the Desktop and CLI changes from 0.31.0 and 0.31.1. Neither earlier tag
+  produced a published release.
+
 ## 0.31.1 — 2026-12-22
 
 ### Fixed

@@ -3,7 +3,7 @@ require "json"
 require "tmpdir"
 require "rbconfig"
 
-workflow = File.read(File.expand_path("../.github/workflows/homebrew.yaml", __dir__))
+workflow = File.read(File.expand_path("../.github/workflows/release.yaml", __dir__))
 updater = workflow.split("<<'RUBY'\n", 2).fetch(1).split(/^ +RUBY$/, 2).first
 targets = %w[macos-arm64 linux-arm64 linux-x86_64]
 Dir.mktmpdir do |dir|

@@ -36,23 +36,32 @@ updates `desktop/project.yml`, commits tracked changes, creates a version tag, a
 and tag. It runs `uv sync -U`, which can also update dependencies; review that behavior before using
 it for a release requiring a fixed dependency set. It does not automatically stage untracked files.
 
-The [release workflow](../.github/workflows/release.yaml) checks tag/version agreement and calls the
-reusable test workflow on the exact tag. Python tests run on all configured platforms, together with
-Swift unit/integration tests. GitHub Actions builds a local CLI for the Desktop test target before
-generating the Xcode project. Only after those tests pass does it build and smoke-test the CLI
-archives and build the desktop disk image. Desktop extracts the tested macOS archive before Xcode
-signs the app. The workflow verifies the embedded CLI signature and version on the mounted image.
-Both build jobs must succeed before publication. A plain branch push runs validation workflows but
-does not create a release. For a manual workflow run, select the existing version tag; branch runs
-skip the release jobs. Runs for the same tag are serialized without cancelling a release already in
-progress.
+## Check and Release
 
-Application definitions also have an independent catalog index. The
-[library workflow](../.github/workflows/library.yaml) validates catalog changes on pull requests
-and, after a `master` push, publishes `library-manifest.json` to the separate `library-index`
-branch. It creates that branch automatically and never commits generated files to `master`. Do not
-edit the manifest by hand. Before releasing the new CLI, publish the index with this workflow. CLI
-0.25.0 uses the former `master` URL and must be upgraded for the new location.
+[Check](../.github/workflows/check.yaml) runs on master pushes and pull requests. It groups Ruff,
+ty, Markdown, application file endings, Homebrew updater validation, SwiftLint, Python tests,
+Desktop tests and installation checks. Desktop builds its embedded CLI before generating the Xcode
+project. The Python suite includes the catalog tests. On master, catalog changes also publish
+`library-manifest.json` to the separate `library-index` branch.
+
+[Release](../.github/workflows/release.yaml) runs on version tags. The release target adds
+`[release]` to the commit subject and atomically pushes master and its version tag. The master run
+skips its jobs. Release calls Check inline, running code quality first, Python and Desktop tests
+next, then library publication. Only mark commits that are pushed together with their release tag.
+
+For ordinary commits tagged later, Release looks up the latest master Check for the full tagged
+commit SHA, including manual master checks. It waits for an active run. Only a successful result
+permits packaging. A failure, cancellation, timeout or API error stops Release. Fix the failure and
+rerun Check before retrying Release. A pull request result cannot authorize a release.
+
+If a tag arrives first, Release allows one minute for Check to appear. If the commit is the current
+master tip and the run is still missing, start Check on master and retry Release. A standalone tag
+without a matching master run uses the same Check workflow inline. A manual release uses the
+existing tag as its ref.
+
+After verification, Release builds and smoke-tests the standalone archives, embeds the tested macOS
+archive in Desktop, checks the mounted image and publishes the assets. It then updates Homebrew. The
+test build is never distributed.
 
 ## Artifacts
 
@@ -85,7 +94,7 @@ This builds Release and writes the image into `dist/`; it does not publish it. S
 Run this from the Mackeep repository with the latest published version tag.
 
 ```bash
-gh workflow run homebrew.yaml --ref master -f release_tag=0.29.0
+gh workflow run release.yaml --ref master -f homebrew_tag="$(gh release view --json tagName --jq .tagName)"
 ```
 
 This uses the workflow on master and skips builds and release publication.

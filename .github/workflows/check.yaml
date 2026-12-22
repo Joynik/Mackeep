@@ -1,0 +1,175 @@
+name: Check
+run-name: Check · ${{ github.head_ref || github.ref_name }}
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+# A later push must not cancel the check that a release tag is waiting for.
+concurrency:
+  group: check-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  quality:
+    name: Check · Code
+    # The release commit is pushed atomically with its tag. Release owns its checks.
+    if: github.event_name != 'push' || github.ref != 'refs/heads/master' || !contains(github.event.head_commit.message, '[release]')
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          python-version: "3.14"
+      - run: uv sync --locked --dev
+      - name: Ruff
+        run: uv run --no-sync python -m ruff check .
+      - name: ty
+        run: uv run --no-sync python -m ty check
+      - name: Markdown
+        run: uv run --no-sync rumdl check .
+      - name: SwiftLint
+        working-directory: desktop
+        run: |
+          command -v swiftlint >/dev/null || brew install swiftlint
+          swiftlint lint --quiet --strict --reporter xcode Sources Tests
+      - name: Homebrew updater
+        run: ruby tools/test_homebrew.rb
+      - name: Validate library manifest
+        # Trusted branch and tag runs generate the manifest in the publishing job.
+        if: github.event_name == 'pull_request' || (github.ref != 'refs/heads/master' && github.ref_type != 'tag')
+        run: uv run --no-sync python tools/generate_library_manifest.py --revision "$GITHUB_SHA" --output "$RUNNER_TEMP/library-manifest.json"
+      - name: Check application file endings
+        run: |
+          find src/mackeep/applications -type f -name '*.cfg' \
+            -exec uv run --no-sync --offline end-of-file-fixer {} +
+
+  python:
+    name: ${{ matrix.suite }} · ${{ matrix.os }}
+    needs: quality
+    strategy:
+      matrix:
+        include:
+          - {os: ubuntu-22.04, suite: Test · Install}
+          - {os: ubuntu-22.04-arm, suite: Test · Install}
+          - {os: ubuntu-24.04, suite: Test · Python, pytest: true}
+          - {os: ubuntu-24.04-arm, suite: Test · Install}
+          - {os: ubuntu-26.04, suite: Test · Python, pytest: true}
+          - {os: ubuntu-26.04-arm, suite: Test · Install}
+          - {os: macos-15, suite: Test · Python, pytest: true}
+    timeout-minutes: 15
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+      - name: Test standalone installation
+        run: |
+          uv venv "$RUNNER_TEMP/installed"
+          uv pip install --python "$RUNNER_TEMP/installed/bin/python" .
+          "$RUNNER_TEMP/installed/bin/mackeep-cli" --help
+      - name: Run Python tests with coverage
+        if: matrix.pytest == true
+        run: |
+          uv sync --locked --dev
+          uv run --no-sync python -m pytest --cov=mackeep --cov=mackeep_cli --cov-report=term
+
+  desktop-unit:
+    name: Test · Desktop
+    needs: quality
+    timeout-minutes: 20
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          python-version: "3.14"
+      - run: uv sync --locked --dev
+      - name: Build the embedded CLI for Desktop tests
+        run: make binary
+      - run: brew install xcodegen
+      - run: xcodegen generate --spec desktop/project.yml
+      - name: Run Swift unit and real-CLI integration tests
+        run: |
+          xcodebuild -project desktop/MackeepDesktop.xcodeproj -scheme MackeepDesktop \
+            -destination 'platform=macOS,arch=arm64' -derivedDataPath logs/desktop-tests \
+            MACKEEP_BUNDLE_IDENTIFIER=com.joynik.mackeep.testing CODE_SIGNING_ALLOWED=NO \
+            -only-testing:MackeepDesktopTests test
+
+  library:
+    name: Update · Library
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || github.ref_type == 'tag')
+    needs: [python, desktop-unit]
+    concurrency:
+      group: library-index
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+      - run: uv sync --locked --dev
+      - name: Generate and publish the current library index
+        run: |
+          # Compare with the last published revision, even when several pushes overlapped.
+          if [[ "$GITHUB_EVENT_NAME" == push ]] && git show origin/library-index:library-manifest.json > "$RUNNER_TEMP/previous.json" 2>/dev/null; then
+            previous=$(jq -r '.revision' "$RUNNER_TEMP/previous.json")
+            if [[ "$previous" =~ ^[0-9a-f]{40}$ ]] && git diff --quiet "$previous" HEAD -- \
+              src/mackeep/applications src/mackeep/library.py src/mackeep/jsonapi.py \
+              tools/generate_library_manifest.py tests/test_catalog.py tests/test_library_manifest.py \
+              .github/workflows/check.yaml; then
+              exit 0
+            fi
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          uv run --no-sync python tools/generate_library_manifest.py \
+            --revision "$(git rev-parse HEAD)" --output "$RUNNER_TEMP/library-manifest.json"
+          for attempt in 1 2 3; do
+            # A late job must never roll the catalog back to an older commit.
+            current=$(git ls-remote --exit-code origin refs/heads/master)
+            if [[ "${current%%[[:space:]]*}" != "$GITHUB_SHA" ]]; then
+              exit 0
+            fi
+            index_ref="$(git ls-remote --heads origin refs/heads/library-index)"
+            if [ -n "$index_ref" ]; then
+              git fetch origin refs/heads/library-index
+              git checkout --detach FETCH_HEAD
+            else
+              git checkout --orphan "library-index-${GITHUB_RUN_ID}-${attempt}"
+              git rm -rf --ignore-unmatch .
+            fi
+            cp "$RUNNER_TEMP/library-manifest.json" library-manifest.json
+            git add library-manifest.json
+            if git diff --cached --quiet; then
+              exit 0
+            fi
+            git commit -m "Update library index"
+            if git push origin HEAD:refs/heads/library-index; then
+              exit 0
+            fi
+          done
+          echo "Library index could not be published after concurrent pushes" >&2
+          exit 1
