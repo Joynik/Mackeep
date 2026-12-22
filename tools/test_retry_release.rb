@@ -57,3 +57,11 @@ job["conclusion"] = "success"
 abort "Dispatch after success" if RetryRelease.eligible?(active, get, checking: true)
 job.merge!("conclusion" => "failure", "steps" => [{}])
 abort "Dispatch after test failure" if RetryRelease.eligible?(active, get, checking: true)
+
+# 0.31.4: the first job received no runner and every downstream job was skipped.
+unassigned = { "id" => 17, "conclusion" => "cancelled", "runner_name" => "", "steps" => [] }
+jobs = [unassigned, *Array.new(7) { { "conclusion" => "skipped" } }, checker]
+responses["actions/runs/42/attempts/1/jobs?per_page=100"] = { "jobs" => jobs, "total_count" => jobs.size }
+abort "Skipped dependencies blocked dispatch" unless RetryRelease.eligible?(active, get, checking: true)
+responses["check-runs/17/annotations"] << { "message" => "The run was canceled by @user." }
+abort "Manual cancellation dispatched Retry" if RetryRelease.eligible?(active, get, checking: true)

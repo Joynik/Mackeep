@@ -40,8 +40,8 @@ dependencies.each do |name, expected|
   abort "Wrong dependencies for #{name}" unless Array(job["needs"]).sort == expected.sort
   guard = "github.event.created && !github.event.deleted" if name == "quality"
   if name == "allocation"
-    guard = "!cancelled() && fromJSON(github.run_attempt) <= 3 && " \
-            "(failure() || contains(needs.*.result, 'cancelled'))"
+    guard = "always() && github.event.created && fromJSON(github.run_attempt) <= 3 && " \
+            "needs.homebrew.result != 'success'"
     abort "Unexpected allocation job name" unless job["name"] == "Check · Runner availability"
   end
   abort "Unexpected condition for #{name}" unless job["if"] == guard

@@ -447,12 +447,13 @@ jobs:
           git pull --rebase origin main
           git push origin HEAD:main
 
+  # A hosted job can be cancelled before any step runs. Inspect its annotations even then.
   allocation:
     name: Check · Runner availability
     needs: [quality, python, build, desktop-unit, library, desktop, release, homebrew]
     if: >-
-      !cancelled() && fromJSON(github.run_attempt) <= 3 &&
-      (failure() || contains(needs.*.result, 'cancelled'))
+      always() && github.event.created && fromJSON(github.run_attempt) <= 3 &&
+      needs.homebrew.result != 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
