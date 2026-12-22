@@ -1,7 +1,8 @@
 # Contributing
 
-Use the [development guide](../doc/develop.md) for setup and checks. Source development requires
-Python 3.14+.
+Use the [development guide](../doc/develop.md) for setup and checks and the
+[architecture guide](../doc/ARCHITECTURE.md) for the code layout. Python 3.14+ is required for
+source development.
 
 ## Application definitions
 
