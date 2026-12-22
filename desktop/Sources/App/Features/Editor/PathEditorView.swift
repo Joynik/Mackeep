@@ -180,11 +180,11 @@ private struct SQLiteChildren<Row: View>: View {
         let items = selected + found.map { EditorPath(path: $0, isXDG: folder.isXDG) }
         return EditorPath.displayOrder(
             items
-            .filter { child in
-                !paths.contains { parent in
-                    parent.path.hasPrefix(prefix) && child.path.hasPrefix(parent.path + "/")
-                }
-            })
+                .filter { child in
+                    !paths.contains { parent in
+                        parent.path.hasPrefix(prefix) && child.path.hasPrefix(parent.path + "/")
+                    }
+                })
     }
 
     var body: some View {

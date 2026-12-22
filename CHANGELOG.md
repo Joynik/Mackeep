@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.31.4 — 2026-12-22
+
+### Changed
+
+- Application and template editors sort paths and exclusions by name, with folders before files and
+  missing items last. The display order preserves the evaluation order of exclusion rules.
+- Linux release tests now target Ubuntu 24.04 on x86_64 and ARM64. Release jobs retry automatically
+  when GitHub confirms it could not assign a hosted runner.
+
 ## 0.31.3 — 2026-12-22
 
 ### Changed

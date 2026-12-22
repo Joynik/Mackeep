@@ -298,7 +298,8 @@ final class DetailPathTests: XCTestCase {
         let items = names.map { EditorPath(path: $0, projectRoot: root) }
         let expected = ["Z2", "Z10", "A.txt", "Missing/", "B.txt"]
         XCTAssertEqual(EditorPath.displayOrder(items).map(\.path), expected)
-        XCTAssertEqual(names.map { DetailPath.exclusion($0, root: root) }.sorted().map(\.path), expected)
+        XCTAssertEqual(
+            names.map { DetailPath.exclusion($0, root: root) }.sorted().map(\.path), expected)
         XCTAssertEqual(
             EditorPath.displayOrder(items, previewAvailable: false).map(\.path),
             ["Missing/", "Z2", "Z10", "A.txt", "B.txt"])

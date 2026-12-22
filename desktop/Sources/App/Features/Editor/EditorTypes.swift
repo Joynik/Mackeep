@@ -55,7 +55,8 @@ struct EditorPath: Identifiable, Equatable {
     static func displayOrder(_ paths: [Self], previewAvailable: Bool = true) -> [Self] {
         paths.map { item in
             var directory: ObjCBool = false
-            let exists = previewAvailable
+            let exists =
+                previewAvailable
                 && FileManager.default.fileExists(atPath: item.url.path, isDirectory: &directory)
             let key = DetailPath(
                 MackeepPath(path: item.path, exists: exists, isDir: directory.boolValue),
