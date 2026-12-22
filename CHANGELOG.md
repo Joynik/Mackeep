@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.31.5 — 2026-12-22
+
+### Fixed
+
+- Release now checks why GitHub cancelled a job before assigning a runner. This release includes the
+  editor sorting changes from the cancelled 0.31.4 release.
+
 ## 0.31.4 — 2026-12-22
 
 ### Changed
