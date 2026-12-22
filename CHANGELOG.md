@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- Application and project details now sort paths and exclusions by name, with existing items first
+  and folders before files in each group.
+
 ## 0.30.0 — 2026-12-16
 
 ### Added
