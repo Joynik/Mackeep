@@ -246,7 +246,14 @@ def remove(name: str, config_file: str | None = None) -> dict[str, Any]:
     if filename in manifest["files"]:
         raise ConfigError("This definition is still available in the library")
     config = Config(config_file, read_only=True)
-    if name in config.apps_to_sync - config.apps_to_ignore:
+    if name not in config.apps_to_ignore and (
+        name in config.apps_to_sync
+        or (
+            Path(config.config_path).is_file()
+            and not config.apps_to_sync_is_explicit
+            and bool(config.path)
+        )
+    ):
         raise ConfigError("Remove this application from the backup selection first")
     target = _writable_directory()
     with storage_lock(str(target)):

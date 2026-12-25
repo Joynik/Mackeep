@@ -164,6 +164,21 @@ final class LibraryUpdatesTests: XCTestCase {
                 atPath: directory.appendingPathComponent("removed-vim").path))
     }
 
+    func testOfflineRemovalRestoresSelection() async throws {
+        let model = try model()
+        _ = await model.reload()
+        try writeExtendedStatus()
+        await model.checkLibraryUpdates()
+        let application = try XCTUnwrap(model.applications.first)
+        model.addToTheList(application)
+        try await model.flushSelection()
+        try Data().write(to: directory.appendingPathComponent("fail"))
+        await model.removeLibraryDefinition(application)
+        XCTAssertNotNil(model.libraryError)
+        _ = await model.reload()
+        XCTAssertTrue(model.isEnabled(application))
+    }
+
     func testDefinitionRemovalStopsIfSelectionCannotBeSaved() async throws {
         let model = try model()
         let loaded = await model.reload()

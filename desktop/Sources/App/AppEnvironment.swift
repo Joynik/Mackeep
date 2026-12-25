@@ -84,7 +84,7 @@ final class AppEnvironment {
             command: command,
             prepare: {
                 try settings.requireSupportedTool()
-                guard !projects.isWorking else {
+                guard !projects.isWorking, !applications.isUpdatingLibrary else {
                     throw NSError(
                         domain: "MackeepProjects", code: 1,
                         userInfo: [NSLocalizedDescriptionKey: L10n.string("projects.busy")])

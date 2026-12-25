@@ -48,9 +48,13 @@ extension ApplicationsModel {
         else { return }
         isUpdatingLibrary = true
         defer { isUpdatingLibrary = false }
+        let wasListed = isListed(application)
+        let wasEnabled = isEnabled(application)
+        var deselected = false
         do {
             removeFromTheList(application)
             try await flushSelection()
+            deselected = true
             let name = application.name
             let status = try await Task.detached {
                 try command.runJSON(["--json", "library", "remove", name], as: LibraryStatus.self)
@@ -61,6 +65,11 @@ extension ApplicationsModel {
             }
         } catch {
             libraryError = error.localizedDescription
+            if deselected && wasListed && !isListed(application) {
+                setEnabled(wasEnabled, for: application)
+                await waitForPendingSaves()
+                if let saveError { libraryError = saveError }
+            }
         }
     }
 
