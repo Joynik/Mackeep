@@ -3,6 +3,7 @@ import SwiftUI
 
 /// The application editor form, using project-relative paths instead of HOME/XDG.
 struct ProjectEditorView: View {
+    @Environment(\.workspaceTheme) private var theme
     let model: ProjectsModel
     @State var project: MackeepProject
     @Environment(\.dismiss) private var dismiss
@@ -18,22 +19,17 @@ struct ProjectEditorView: View {
                         LeadingTextField(text: $project.name)
                             .appFieldStyle()
                             .accessibilityLabel(L10n.string("projects.name"))
+                            .accessibilityIdentifier("projects.editor.name")
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         FieldInfoLabel(
                             title: L10n.string("projects.root"),
                             hint: L10n.string("projects.paths.help"))
-                        HStack(spacing: 8) {
-                            LeadingTextField(text: $project.root)
-                                .appFieldStyle()
-                                .accessibilityLabel(L10n.string("projects.root"))
-                            Button {
-                                chooseRoot()
-                            } label: {
-                                Image(systemName: "folder")
-                            }
-                            .help(L10n.string("projects.chooseRoot"))
-                        }
+                        FolderField(
+                            path: $project.root, title: L10n.string("projects.root"),
+                            choose: L10n.string("projects.chooseRoot")
+                        )
+                        .accessibilityIdentifier("projects.editor.root")
                     }
                 } header: {
                     BlockHeader(
@@ -48,7 +44,7 @@ struct ProjectEditorView: View {
                                     Text(rule.name)
                                     if !rule.enabled {
                                         Text(L10n.string("projects.filter.disabled"))
-                                            .foregroundStyle(.secondary)
+                                            .foregroundStyle(theme.muted)
                                     }
                                 }
                             }.toggleStyle(.checkbox)
@@ -57,7 +53,6 @@ struct ProjectEditorView: View {
                 }
                 Section {
                     PathEditorView(
-                        title: L10n.string("editor.paths.title"),
                         paths: Binding(get: { paths }, set: { project.files = $0.map(\.path) }),
                         isXDG: false,
                         onAdd: { path in
@@ -80,23 +75,24 @@ struct ProjectEditorView: View {
                 }
             }
             Divider()
-            HStack(spacing: 12) {
+            WorkspaceActionBar {
                 Spacer(minLength: 12)
                 Button(L10n.string("editor.create.cancel"), role: .cancel) { dismiss() }
-                Button(L10n.string("editor.save")) {
-                    Task { if await model.save(project) { dismiss() } }
+                EditorSaveButtons(canSave: model.canSave(project) && !model.isWorking) { action in
+                    let draft = project
+                    Task {
+                        let saved = await model.save(draft)
+                        if saved && action == .saveAndClose { dismiss() }
+                    }
                 }
-                .buttonStyle(WorkspaceButton(primary: true))
-                .keyboardShortcut("s", modifiers: .command)
-                .disabled(!model.canSave(project) || model.isWorking)
             }
-            .padding(12)
         }
         .frame(minWidth: 720, minHeight: 520)
         .workspaceCanvas()
         .navigationTitle(L10n.string("projects.editor.title"))
         .appControlSize()
         .disabled(model.isWorking)
+        .interactiveDismissDisabled(model.isWorking)
         .appError(Binding(get: { model.presentedError }, set: { model.presentedError = $0 }))
     }
 
@@ -104,13 +100,5 @@ struct ProjectEditorView: View {
 
     private var paths: [EditorPath] {
         project.files.map { EditorPath(path: $0, projectRoot: root) }
-    }
-
-    private func chooseRoot() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        if panel.runModal() == .OK, let url = panel.url { project.root = url.path }
     }
 }

@@ -56,7 +56,7 @@ struct ExclusionsEditorView: View {
                     Button(L10n.string("editor.exclusions.mask.add")) {
                         addMask()
                     }
-                    .buttonStyle(WorkspaceButton(primary: true))
+                    .buttonStyle(WorkspaceButton(primary: true, compact: true))
                     .accessibilityIdentifier("exclusions.add")
                     .disabled(mask.isEmpty)
                 }

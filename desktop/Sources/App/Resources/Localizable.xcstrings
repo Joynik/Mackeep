@@ -200,7 +200,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Приложений: %d"
+            "value": "Приложений · %d"
           }
         },
         "uk": {
@@ -3320,67 +3320,67 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Veraltete Sicherung entfernen"
+            "value": "Aus Sicherung entfernen"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remove outdated backup"
+            "value": "Remove from backup"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eliminar copia obsoleta"
+            "value": "Quitar de la copia"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supprimer la copie obsolète"
+            "value": "Retirer de la sauvegarde"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rimuovi copia obsoleta"
+            "value": "Rimuovi dal backup"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "古いバックアップを削除"
+            "value": "バックアップから削除"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "오래된 백업 삭제"
+            "value": "백업에서 삭제"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remover cópia obsoleta"
+            "value": "Remover do backup"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Удалить устаревшую копию"
+            "value": "Убрать из копии"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Видалити застарілу копію"
+            "value": "Вилучити з копії"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "删除过期备份"
+            "value": "从备份移除"
           }
         }
       }
@@ -6845,67 +6845,139 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wiederherstellungsziele"
+            "value": "Lokale Pfade"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restore destinations"
+            "value": "Local paths"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Destinos de restauración"
+            "value": "Rutas locales"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Destinations de restauration"
+            "value": "Chemins locaux"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Destinazioni del ripristino"
+            "value": "Percorsi locali"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "復元先"
+            "value": "ローカルパス"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "복원 위치"
+            "value": "로컬 경로"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Destinos da restauração"
+            "value": "Caminhos locais"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Куда будут восстановлены файлы"
+            "value": "Пути на Mac"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Куди буде відновлено файли"
+            "value": "Шляхи на Mac"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "恢复目标位置"
+            "value": "本地路径"
+          }
+        }
+      }
+    },
+    "backup.restore.incomplete": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese CLI liefert keine vollständigen Zahlen zur Wiederherstellung."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This CLI does not provide complete restore counts."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta versión de la CLI no indica los totales de restauración."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette version de la CLI ne fournit pas le bilan complet de la restauration."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa versione della CLI non fornisce i totali del ripristino."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この CLI では復元の合計件数を取得できません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 CLI에서는 전체 복원 건수를 제공하지 않습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta versão da CLI não fornece os totais da restauração."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта версия CLI не передаёт полные итоги восстановления."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ця версія CLI не надає повних підсумків відновлення."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此版本的 CLI 未提供完整的恢复统计。"
           }
         }
       }
@@ -7492,67 +7564,67 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nur ein Teil der Tabelle wird angezeigt. Dateianzahl und Größe gelten für den gesamten Lauf."
+            "value": "Teilliste geladen. Die Summe umfasst alle Aktionen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only part of the table is shown. File and size totals cover the entire run."
+            "value": "Only part of the list is loaded. Totals include all actions."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solo se muestra parte de la tabla. El recuento de archivos y el tamaño corresponden a toda la operación."
+            "value": "Lista parcial. Los totales incluyen todas las acciones."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seule une partie du tableau est affichée. Le nombre de fichiers et la taille couvrent toute l’opération."
+            "value": "Liste partielle. Le total inclut toutes les actions."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Viene mostrata solo una parte della tabella. Il numero di file e le dimensioni riguardano tutta l’operazione."
+            "value": "Elenco parziale. I totali includono tutte le azioni."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "表の一部を表示しています。ファイル数とサイズは処理全体の合計です。"
+            "value": "一覧の一部を表示しています。合計にはすべての操作が含まれます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "표의 일부만 표시됩니다. 파일 수와 크기는 전체 작업의 합계입니다."
+            "value": "목록 일부만 불러왔습니다. 합계에는 모든 작업이 포함됩니다."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apenas parte da tabela é exibida. O total de arquivos e o tamanho abrangem toda a operação."
+            "value": "Lista parcial. Os totais incluem todas as ações."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показана часть строк. Количество файлов и объём указаны за весь запуск."
+            "value": "Загружена часть списка. Итоги включают все действия."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показано частину рядків. Кількість файлів і обсяг наведено за весь запуск."
+            "value": "Завантажено частину списку. Підсумки охоплюють усі дії."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅显示部分表格。文件数和大小是整个操作的合计。"
+            "value": "仅加载了部分列表。总计包含所有操作。"
           }
         }
       }
@@ -7628,6 +7700,78 @@
         }
       }
     },
+    "backup.rows": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Angezeigte Zeilen · %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rows shown · %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filas visibles · %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lignes affichées · %lld"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Righe visibili · %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示行数 · %lld"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "표시된 행 · %lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linhas exibidas · %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показано строк · %lld"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показано рядків · %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示行数 · %lld"
+          }
+        }
+      }
+    },
     "backup.run": {
       "comment": "The string of the backup section",
       "extractionState": "manual",
@@ -7696,6 +7840,150 @@
           "stringUnit": {
             "state": "translated",
             "value": "备份"
+          }
+        }
+      }
+    },
+    "backup.shown": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Angezeigt %lld von %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing %lld of %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se muestran %lld de %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affichage de %lld sur %lld"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visibili %lld su %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示 %lld 件（全 %lld 件）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "표시 %lld개 / 전체 %lld개"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exibindo %lld de %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показано %lld из %lld"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показано %lld з %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示 %lld 条，共 %lld 条"
+          }
+        }
+      }
+    },
+    "backup.shownLoaded": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Angezeigt %lld von %lld geladenen Zeilen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing %lld of %lld loaded rows"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se muestran %lld de %lld filas cargadas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affichage de %lld sur %lld lignes chargées"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visibili %lld su %lld righe caricate"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示 %lld 件（読み込み済み %lld 件）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "표시 %lld개 / 불러온 행 %lld개"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exibindo %lld de %lld linhas carregadas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показано %lld из %lld загруженных строк"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показано %lld з %lld завантажених рядків"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示 %lld 条，已载入 %lld 条"
           }
         }
       }
@@ -8132,6 +8420,150 @@
         }
       }
     },
+    "backup.totalEntries": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesamt · %lld Einträge · %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Operation total · %lld entries · %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total de la operación · %lld entradas · %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total de l’opération · %lld entrées · %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Totale operazione · %lld voci · %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合計 · %lld 件 · %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전체 작업 · 항목 %lld개 · %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total da operação · %lld entradas · %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всего за операцию · Записей: %lld · %@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Усього за операцію · записів %lld · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作总计 · %lld 条记录 · %@"
+          }
+        }
+      }
+    },
+    "backup.totalFiles": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesamt · %lld Dateien · %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Operation total · %lld files · %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total de la operación · %lld archivos · %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total de l’opération · %lld fichiers · %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Totale operazione · %lld file · %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合計 · %lld ファイル · %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전체 작업 · 파일 %lld개 · %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total da operação · %lld arquivos · %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всего за операцию · Файлов: %lld · %@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Усього за операцію · файлів %lld · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作总计 · %lld 个文件 · %@"
+          }
+        }
+      }
+    },
     "details.unmatched": {
       "extractionState": "manual",
       "localizations": {
@@ -8271,6 +8703,150 @@
           "stringUnit": {
             "state": "translated",
             "value": "可用 %@"
+          }
+        }
+      }
+    },
+    "editor.close.question": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Änderungen speichern und den Editor schließen?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save changes and close the editor?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Guardar los cambios y cerrar el editor?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer les modifications et fermer l’éditeur ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvare le modifiche e chiudere l’editor?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更を保存してエディタを閉じますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "변경 사항을 저장하고 편집기를 닫을까요?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar as alterações e fechar o editor?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить изменения и закрыть редактор?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зберегти зміни й закрити редактор?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要保存更改并关闭编辑器吗？"
+          }
+        }
+      }
+    },
+    "editor.copyName": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (Kopie)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (copy)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (copia)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (copie)"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (copia)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（コピー）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (복사본)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (cópia)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (копия)"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (копія)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（副本）"
           }
         }
       }
@@ -10363,6 +10939,78 @@
         }
       }
     },
+    "editor.saveAndClose": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speichern und schließen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save and Close"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar y cerrar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer et fermer"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salva e chiudi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存して閉じる"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장 후 닫기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar e fechar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить и закрыть"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зберегти й закрити"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存并关闭"
+          }
+        }
+      }
+    },
     "editor.search.add": {
       "comment": "The string of the interface",
       "extractionState": "manual",
@@ -11007,6 +11655,78 @@
           "stringUnit": {
             "state": "translated",
             "value": "文件或文件夹的名称"
+          }
+        }
+      }
+    },
+    "editor.search.prompt": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Namen eingeben und zum sofortigen Suchen Return drücken."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a name and press Return to search now."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe un nombre y pulsa Retorno para buscar ahora."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez un nom et appuyez sur Retour pour lancer la recherche."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inserisci un nome e premi Invio per cercare subito."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前を入力し、Return キーを押すとすぐに検索できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이름을 입력한 후 Return을 누르면 바로 검색됩니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digite um nome e pressione Return para buscar agora."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите имя и нажмите Return."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введіть назву й натисніть Return для негайного пошуку."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入名称并按回车键立即搜索。"
           }
         }
       }
@@ -13607,67 +14327,67 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Anwendungen, die auf diesem Mac installiert sind, sind markiert."
+            "value": "Wähle unter „Programme“ aus, was gesichert wird."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The applications that are installed on this Mac are checked."
+            "value": "Choose what to back up in Applications."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Están marcadas las aplicaciones que están instaladas en este Mac."
+            "value": "Elige qué copiar en Aplicaciones."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les applications installées sur ce Mac sont cochées."
+            "value": "Choisissez les éléments à sauvegarder dans Applications."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sono spuntate le applicazioni installate su questo Mac."
+            "value": "Scegli cosa salvare in Applicazioni."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この Mac にインストール済みのアプリがチェックされています。"
+            "value": "「アプリケーション」でバックアップ対象を選択できます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 Mac에 설치된 앱이 표시되어 있습니다."
+            "value": "응용 프로그램에서 백업할 앱을 선택하세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Os aplicativos instalados neste Mac estão marcados."
+            "value": "Escolha o que incluir no backup em Aplicativos."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Отмечены приложения, установленные на этом Mac."
+            "value": "Выбрать приложения для копирования можно в разделе «Приложения»."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Позначено застосунки, встановлені на цьому Mac."
+            "value": "Виберіть склад копії в розділі «Програми»."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已勾选安装在此 Mac 上的应用。"
+            "value": "请在“应用”中选择要备份的内容。"
           }
         }
       }
@@ -13816,6 +14536,78 @@
         }
       }
     },
+    "onboarding.later": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Später einrichten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up later"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurar más tarde"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurer plus tard"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configura più tardi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "後で設定"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나중에 설정"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurar depois"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настроить позже"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Налаштувати пізніше"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "稍后设置"
+          }
+        }
+      }
+    },
     "onboarding.next": {
       "comment": "The string of the settings",
       "extractionState": "manual",
@@ -13895,67 +14687,67 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Anwendungen prüfen"
+            "value": "Gefundene Programme"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the applications"
+            "value": "Detected applications"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Comprueba las aplicaciones"
+            "value": "Aplicaciones detectadas"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vérifiez les applications"
+            "value": "Applications détectées"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Controlla le applicazioni"
+            "value": "Applicazioni trovate"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アプリを確認"
+            "value": "検出されたアプリ"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "앱 확인"
+            "value": "발견된 앱"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confira os aplicativos"
+            "value": "Aplicativos encontrados"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Отметьте приложения"
+            "value": "Найденные приложения"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Позначте застосунки"
+            "value": "Знайдені програми"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "检查应用"
+            "value": "发现的应用"
           }
         }
       }
@@ -14458,6 +15250,78 @@
           "stringUnit": {
             "state": "translated",
             "value": "选择项目根文件夹"
+          }
+        }
+      }
+    },
+    "projects.count": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projekte · %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projects · %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proyectos · %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projets · %lld"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Progetti · %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクト · %lld"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로젝트 · %lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projetos · %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проектов · %lld"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проєктів · %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目 · %lld"
           }
         }
       }
@@ -21854,6 +22718,726 @@
           "stringUnit": {
             "state": "translated",
             "value": "将规则转移到项目"
+          }
+        }
+      }
+    },
+    "versions.count": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive behalten · %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archives to keep · %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archivos que guardar · %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archives à conserver · %lld"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archivi da conservare · %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存するアーカイブ数 · %lld"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보관할 압축 파일 수 · %lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arquivos a manter · %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хранить архивов · %lld"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зберігати архівів · %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留的归档数量 · %lld"
+          }
+        }
+      }
+    },
+    "versions.current": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktuelle lokale Kopie"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current local copy"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia local actual"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copie locale actuelle"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia locale attuale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在のローカルコピー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "현재 로컬 사본"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cópia local atual"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текущая локальная копия"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поточна локальна копія"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前本地副本"
+          }
+        }
+      }
+    },
+    "versions.enabled": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sicherungen archivieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive backups"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archivar copias"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archiver les sauvegardes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archivia i backup"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックアップをアーカイブ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "백업 보관"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arquivar backups"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Архивировать копии"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Архівувати копії"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归档备份"
+          }
+        }
+      }
+    },
+    "versions.help": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokal werden ältere Kopien komprimiert. Pro Sicherung wird ein Archiv in die Cloud übertragen. Die neueste Kopie bleibt entpackt auf dem Mac."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local storage keeps the latest copy unpacked and compresses earlier copies. Cloud storage receives one archive per backup. The latest unpacked copy stays on this Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En local se comprimen las copias anteriores. Se envía un archivo por copia a la nube. La última copia queda descomprimida en el Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En local, les anciennes copies sont compressées. Chaque sauvegarde envoie une archive dans le cloud. La dernière copie reste décompressée sur le Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In locale vengono compresse le copie precedenti. Ogni backup invia un archivio nel cloud. L’ultima copia resta decompressa sul Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカルでは過去のコピーを圧縮します。クラウドにはバックアップごとに1つのアーカイブを送信します。最新のコピーは展開した状態でMacに残ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로컬에서는 이전 사본을 압축합니다. 백업마다 압축 파일 하나를 클라우드로 보냅니다. 최신 사본은 압축을 푼 상태로 Mac에 남습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Localmente, as cópias anteriores são compactadas. Cada backup envia um arquivo para a nuvem. A cópia mais recente fica descompactada no Mac."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локально MacKeep сжимает предыдущие копии. В облако отправляет один архив за каждое копирование. Последняя распакованная копия остаётся на Mac."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локально MacKeep стискає попередні копії. У хмару передає один архів за кожне копіювання. Остання розпакована копія залишається на Mac."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地存储会压缩旧副本。每次备份向云端发送一个归档。最新副本以解压状态保留在 Mac 上。"
+          }
+        }
+      }
+    },
+    "versions.recover": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projekte wiederherstellen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recover projects"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recuperar proyectos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Récupérer les projets"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recupera progetti"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトを復元"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로젝트 복구"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recuperar projetos"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановить проекты"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відновити проєкти"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复项目"
+          }
+        }
+      }
+    },
+    "versions.remove": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Sicherung entfernt %lld von %lld Dateien. Prüfe zuerst die Vorschau."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This backup will remove %lld of %lld files. Review the preview before continuing."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta copia eliminará %lld de %lld archivos. Revisa la vista previa."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette sauvegarde supprimera %lld fichiers sur %lld. Consultez l’aperçu avant de continuer."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo backup eliminerà %lld file su %lld. Controlla prima l’anteprima."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除するファイル数は%lld、総数は%lldです。続行する前にプレビューを確認してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "삭제할 파일은 %lld개이며 전체 파일은 %lld개입니다. 먼저 미리보기를 확인하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este backup excluirá %lld de %lld arquivos. Confira a prévia antes de continuar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MacKeep удалит %lld из %lld файлов резервной копии. Сначала проверьте список изменений."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MacKeep видалить %lld із %lld файлів копії. Спочатку перевірте зміни."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本次备份将删除 %lld 个文件，共 %lld 个。继续之前请检查预览。"
+          }
+        }
+      }
+    },
+    "versions.removeLocal": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vom Mac löschen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete from Mac"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar del Mac"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer du Mac"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina dal Mac"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac から削除"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac에서 삭제"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir do Mac"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить с Mac"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видалити з Mac"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 Mac 删除"
+          }
+        }
+      }
+    },
+    "versions.roots": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle für jedes Projekt einen Stammordner. Nur Definitionen und Vorlagen werden importiert. Stelle Dateien separat wieder her."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a new root for each project. This imports definitions and templates only. Restore files separately."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige la carpeta raíz de cada proyecto. Solo se importan definiciones y plantillas. Restaura los archivos aparte."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez un dossier racine par projet. Seuls les définitions et les modèles seront importés. Restaurez les fichiers séparément."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli la cartella radice di ogni progetto. Si importano solo definizioni e modelli. Ripristina i file separatamente."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各プロジェクトのルートフォルダを選択してください。定義とテンプレートのみが読み込まれます。ファイルは別途復元してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로젝트별 루트 폴더를 선택하세요. 정의와 템플릿만 가져옵니다. 파일은 따로 복원하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha a pasta raiz de cada projeto. Apenas definições e modelos serão importados. Restaure os arquivos separadamente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Укажите корневую папку каждого проекта. MacKeep импортирует описания и шаблоны. Файлы восстановите отдельно."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Укажіть кореневу папку кожного проєкту. Імпортуються лише описи та шаблони. Відновіть файли окремо."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请为每个项目选择根目录。仅导入定义和模板。请单独恢复文件。"
+          }
+        }
+      }
+    },
+    "versions.title": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versionsarchive"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version archives"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archivos de versiones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archives des versions"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archivi delle versioni"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バージョンアーカイブ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "버전 압축 파일"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arquivos de versões"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Архивы версий"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Архіви версій"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "版本归档"
+          }
+        }
+      }
+    },
+    "versions.warning": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viele Dateien löschen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large deletion"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminación masiva"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suppression massive"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminazione massiva"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大量の削除"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대량 삭제"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exclusão em massa"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Массовое удаление"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Масове видалення"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "批量删除"
           }
         }
       }

@@ -88,6 +88,13 @@ final class MainConfig {
         valueUpdates["security", default: [:]]["allow_external_paths"] = value
     }
 
+    func setVersions(enabled: Bool, keep: Int) {
+        for (key, value) in ["enabled": enabled ? "true" : "false", "keep": String(keep)] {
+            document.setValue(value, forKey: key, inSection: "versions")
+            valueUpdates["versions", default: [:]][key] = value
+        }
+    }
+
     func setSQLite(_ settings: SQLiteSettings) {
         let values = [
             "enabled": settings.enabled ? "true" : "false",

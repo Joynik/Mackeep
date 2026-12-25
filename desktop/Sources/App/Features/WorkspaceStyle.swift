@@ -77,7 +77,7 @@ struct AppBadge: View {
                 .foregroundStyle(theme.link)
                 .frame(width: size * 0.86, height: size * 0.86)
                 .background(
-                    Color.accentColor.opacity(0.11),
+                    theme.accent.opacity(0.11),
                     in: RoundedRectangle(cornerRadius: size * 0.22))
             }
         }
@@ -193,7 +193,7 @@ struct WorkspaceForm<Content: View>: View {
                         section.footer
                     }
                 }
-            }.padding(24)
+            }.padding(AppControl.formInset)
         }
     }
 }
@@ -266,5 +266,22 @@ struct WorkspaceSplit<Browser: View, Detail: View>: View {
                     .offset(x: width - 4.5)
             }
         }.frame(minWidth: 661)
+    }
+}
+
+struct BrowserFooter: View {
+    @Environment(\.workspaceTheme) private var theme
+    let title: String
+    let enabled: Int
+
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Label(String(enabled), systemImage: "checkmark.square")
+                .help(L10n.string("filter.applications.enabled"))
+                .accessibilityLabel(
+                    L10n.string("filter.applications.enabled") + " · " + String(enabled))
+        }.font(.callout).foregroundStyle(theme.muted).padding(14)
     }
 }

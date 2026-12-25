@@ -11,6 +11,7 @@ func membership(_ selection: Binding<[String]?>, id: String) -> Binding<Bool> {
 }
 
 struct TemplatesView: View {
+    @Environment(AppEnvironment.self) private var environment
     @Bindable var model: ProjectsModel
     @State private var editing: ProjectTemplate?
     @State private var deleting: ProjectTemplate?
@@ -45,9 +46,10 @@ struct TemplatesView: View {
         .workspaceCanvas()
         .frame(minWidth: 570, minHeight: 360)
         .task { await model.loadIfNeeded() }
-        .disabled(model.isWorking || model.editingProject)
+        .disabled(model.isWorking || model.editingProject || environment.backup.isRunning)
         .sheet(item: $editing) { item in
             TemplateEditor(model: model, rule: item)
+                .disabled(environment.backup.isRunning)
                 .onAppear { model.editingTemplate = true }
                 .onDisappear { model.editingTemplate = false }
         }
@@ -92,7 +94,7 @@ struct TemplatesView: View {
                         updated.enabled = enabled
                         Task { _ = await model.saveTemplate(updated) }
                     })
-            ).toggleStyle(.switch).labelsHidden()
+            ).appSwitchSize().labelsHidden()
             VStack(alignment: .leading, spacing: 5) {
                 Text(rule.name).font(.headline)
                 HStack(spacing: 16) {
@@ -119,6 +121,7 @@ struct TemplatesView: View {
 }
 
 private struct TemplateEditor: View {
+    @Environment(\.workspaceTheme) private var theme
     @Bindable var model: ProjectsModel
     @State var rule: ProjectTemplate
     @State private var previewID: String?
@@ -143,16 +146,17 @@ private struct TemplateEditor: View {
         VStack(spacing: 0) {
             WorkspaceForm {
                 Section(L10n.string("templates.title")) {
-                    HStack {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(L10n.string("templates.name"))
                         LeadingTextField(
                             text: $rule.name, placeholder: L10n.string("templates.name")
                         )
                         .appFieldStyle()
                         .accessibilityLabel(L10n.string("templates.name"))
                         .accessibilityIdentifier("templates.name")
-                        Toggle(L10n.string("filter.applications.enabled"), isOn: $rule.enabled)
-                            .toggleStyle(.switch)
                     }
+                    WorkspaceToggle(
+                        title: L10n.string("filter.applications.enabled"), isOn: $rule.enabled)
                     if let preview {
                         LabeledContent(L10n.string("templates.preview")) {
                             Picker(
@@ -166,11 +170,10 @@ private struct TemplateEditor: View {
                             }.workspacePicker()
                         }
                     }
-                    Text(L10n.string("templates.hint")).font(.callout).foregroundStyle(.secondary)
+                    Text(L10n.string("templates.hint")).font(.callout).foregroundStyle(theme.muted)
                 }
                 Section(L10n.string("editor.section.configurationFiles")) {
                     PathEditorView(
-                        title: L10n.string("editor.paths.title"),
                         paths: Binding(get: { paths }, set: { rule.files = $0.map(\.path) }),
                         isXDG: false,
                         onAdd: { path in
@@ -216,7 +219,7 @@ private struct TemplateEditor: View {
                 }
             }
             Divider()
-            HStack {
+            WorkspaceActionBar {
                 Spacer()
                 Button(L10n.string("editor.create.cancel"), role: .cancel) { dismiss() }
                 Button(L10n.string("editor.save")) {
@@ -227,7 +230,7 @@ private struct TemplateEditor: View {
                 .keyboardShortcut("s", modifiers: .command)
                 .buttonStyle(WorkspaceButton(primary: true))
                 .disabled(rule.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }.padding()
+            }
         }
         .frame(minWidth: 720, minHeight: 560)
         .workspaceCanvas()

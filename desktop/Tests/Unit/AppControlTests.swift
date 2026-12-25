@@ -18,7 +18,7 @@ final class AppControlTests: XCTestCase {
     func testTheButtonHasTheHeightOfTheControls() {
         let size: CGFloat = height(
             Button("Add") {}
-                .buttonStyle(.bordered)
+                .buttonStyle(WorkspaceButton(compact: true))
                 .appControlSize()
         )
 
@@ -35,7 +35,7 @@ final class AppControlTests: XCTestCase {
     func testTheListHasTheHeightOfTheControls() {
         let size: CGFloat = height(
             Picker("", selection: .constant(1)) { Text("All").tag(1) }
-                .pickerStyle(.menu)
+                .workspacePicker()
                 .appControlSize()
         )
 

@@ -7,17 +7,12 @@ struct SecuritySettingsSection: View {
 
     var body: some View {
         Section(L10n.string("settings.security.title")) {
-            LabeledContent(L10n.string("settings.security.externalPaths")) {
-                Toggle("", isOn: $model.allowExternalPaths)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
-                    .accessibilityLabel(L10n.string("settings.security.externalPaths"))
-                    .disabled(!model.supportsExternalPaths)
-                    .onChange(of: model.allowExternalPaths) {
-                        model.save()
-                    }
-            }
+            WorkspaceToggle(
+                title: L10n.string("settings.security.externalPaths"),
+                isOn: $model.allowExternalPaths
+            )
+            .disabled(!model.supportsExternalPaths)
+            .onChange(of: model.allowExternalPaths) { model.save() }
             Text(L10n.string("settings.security.externalPaths.help"))
                 .font(.caption)
                 .foregroundStyle(theme.muted)
@@ -105,14 +100,10 @@ struct ProjectsSettingsSection: View {
 
     var body: some View {
         Section(L10n.string("section.projects.title")) {
-            LabeledContent(L10n.string("projects.settings.enabled")) {
-                Toggle("", isOn: $model.projectsEnabled)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
-                    .accessibilityLabel(L10n.string("projects.settings.enabled"))
-                    .onChange(of: model.projectsEnabled) { model.save() }
-            }
+            WorkspaceToggle(
+                title: L10n.string("projects.settings.enabled"), isOn: $model.projectsEnabled
+            )
+            .onChange(of: model.projectsEnabled) { model.save() }
             Text(L10n.string("projects.settings.help"))
                 .font(.caption)
                 .foregroundStyle(theme.muted)
@@ -121,6 +112,7 @@ struct ProjectsSettingsSection: View {
 }
 
 struct StorageStatus: View {
+    @Environment(\.workspaceTheme) private var theme
     let model: SettingsModel
 
     var body: some View {
@@ -131,7 +123,7 @@ struct StorageStatus: View {
                 L10n.string(
                     model.storageAvailable ? "settings.storage.yes" : "settings.storage.no"),
                 systemImage: model.storageAvailable ? "checkmark.circle.fill" : "xmark.circle.fill"
-            ).foregroundStyle(model.storageAvailable ? .green : .orange)
+            ).foregroundStyle(model.storageAvailable ? theme.success : theme.warning)
         }
     }
 }

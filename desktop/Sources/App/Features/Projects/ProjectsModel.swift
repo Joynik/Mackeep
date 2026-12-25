@@ -95,6 +95,38 @@ final class ProjectsModel {
         }
     }
 
+    func recoveryConfig() async throws -> MackeepConfig {
+        guard let command else { throw CocoaError(.fileReadNoSuchFile) }
+        return try await Task.detached {
+            try command.runJSON(["--json", "config"], as: MackeepConfig.self)
+        }.value
+    }
+
+    func recover(version: String, mappings: [MackeepProject]?) async throws -> [MackeepProject] {
+        guard let command, !isWorking else { throw CocoaError(.fileReadUnknown) }
+        refreshID = nil
+        isWorking = true
+        defer { isWorking = false }
+        let catalog = try await Task.detached {
+            var args = ["--json", "projects", "recover", "--archive=" + version]
+            if let mappings {
+                let roots = Dictionary(uniqueKeysWithValues: mappings.map { ($0.id, $0.root) })
+                let data = try JSONEncoder().encode(roots)
+                guard let json = String(data: data, encoding: .utf8) else {
+                    throw CocoaError(.fileWriteUnknown)
+                }
+                args.append("--project-data=" + json)
+            }
+            return try command.runJSON(args, as: ProjectCatalog.self)
+        }.value
+        if mappings != nil {
+            apply(catalog)
+            hasLoaded = true
+            selection = visibleProjects.first?.id
+        }
+        return catalog.projects
+    }
+
     func save(_ project: MackeepProject) async -> Bool {
         do {
             var project = project

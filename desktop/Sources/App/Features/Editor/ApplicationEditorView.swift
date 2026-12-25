@@ -10,8 +10,9 @@ struct ApplicationEditorView: View {
     /// The error shown to the user, when there is one.
     @State private var presentedError: AppError?
 
-    /// Whether the file was changed by something else.
-    @State private var showsReloadAlert = false
+    @Environment(\.dismiss) private var dismiss
+    /// Preserve the requested action while the user resolves an external edit.
+    @State private var reloadAction: EditorSaveAction?
 
     @FocusState private var editingText: Bool
     /// Whether the window of the search is shown.
@@ -26,7 +27,7 @@ struct ApplicationEditorView: View {
             Divider()
             content
             Divider()
-            footer.background(theme.panel)
+            footer
         }
         .frame(minWidth: 720, minHeight: 520)
         .workspaceCanvas()
@@ -45,26 +46,27 @@ struct ApplicationEditorView: View {
         }
         .alert(
             L10n.string("editor.reload.title"),
-            isPresented: $showsReloadAlert
-        ) {
+            isPresented: Binding(
+                get: { reloadAction != nil }, set: { if !$0 { reloadAction = nil } }),
+            presenting: reloadAction
+        ) { action in
             Button(L10n.string("editor.reload.reload")) {
                 reload()
             }
             Button(L10n.string("editor.reload.overwrite"), role: .destructive) {
-                save(overwrite: true)
+                save(action, overwrite: true)
             }
-            Button(L10n.string("editor.reload.cancel"), role: .cancel) {
-                showsReloadAlert = false
-            }
-        } message: {
+            Button(L10n.string("editor.reload.cancel"), role: .cancel) {}
+        } message: { _ in
             Text(L10n.string("editor.reload.message"))
         }
         .onAppear { model.validate() }
+        .onDisappear { environment.applications.releaseEditor(model) }
         .onReceive(
             NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
         ) { _ in
             model.validate()
-            if model.hasChangedOutside() { showsReloadAlert = true }
+            if reloadAction == nil && model.hasChangedOutside() { reloadAction = .save }
         }
     }
 
@@ -80,7 +82,7 @@ struct ApplicationEditorView: View {
                 )
             }
             .help(L10n.string("editor.search.button"))
-            .padding(.leading, 24)
+            .buttonStyle(WorkspaceButton(compact: true))
 
             Spacer(minLength: 12)
 
@@ -92,7 +94,7 @@ struct ApplicationEditorView: View {
             )
             .frame(width: 200)
         }
-        .padding(12)
+        .padding(.vertical, AppControl.barInset).padding(.horizontal, AppControl.formInset)
         .onChange(of: model.paths) {
             if showsSearch { setThePathsOfTheSearch() }
         }
@@ -155,7 +157,6 @@ struct ApplicationEditorView: View {
 
             Section {
                 PathEditorView(
-                    title: L10n.string("editor.paths.title"),
                     paths: Binding(
                         get: { model.paths },
                         set: { newValue in
@@ -185,7 +186,6 @@ struct ApplicationEditorView: View {
 
             Section {
                 PathEditorView(
-                    title: L10n.string("editor.paths.title"),
                     paths: Binding(
                         get: { model.xdgPaths },
                         set: { newValue in
@@ -275,14 +275,14 @@ extension ApplicationEditorView {
             // The native text editor already adds its own horizontal inset.
             .padding(.horizontal, 3)
             .padding(.vertical, AppControl.fieldInset)
-            .focused($editingText).inputSurface(focused: editingText).padding(18)
+            .focused($editingText).inputSurface(focused: editingText).padding(AppControl.formInset)
             .accessibilityLabel(L10n.string("editor.text.label"))
         }
     }
 
     /// The bottom bar of the editor.
     private var footer: some View {
-        HStack(spacing: 12) {
+        WorkspaceActionBar {
             if !model.issues.isEmpty {
                 Label(
                     L10n.string(
@@ -292,7 +292,7 @@ extension ApplicationEditorView {
                     systemImage: "exclamationmark.triangle"
                 )
                 .font(.caption)
-                .foregroundStyle(.orange)
+                .foregroundStyle(theme.warning)
             }
 
             Spacer(minLength: 12)
@@ -309,24 +309,22 @@ extension ApplicationEditorView {
             .keyboardShortcut("z", modifiers: .command)
             .disabled(!model.canUndo)
 
-            Button(L10n.string("editor.save")) {
-                save()
+            EditorSaveButtons(canSave: model.canSave) { action in
+                save(action)
             }
-            .buttonStyle(WorkspaceButton(primary: true))
-            .keyboardShortcut("s", modifiers: .command)
-            .disabled(!model.canSave)
         }
-        .padding(12)
     }
 
     /// Write the config file.
-    private func save(overwrite: Bool = false) {
+    private func save(_ action: EditorSaveAction, overwrite: Bool = false) {
+        guard !environment.backup.isRunning else { return }
         if !overwrite && model.hasChangedOutside() {
-            showsReloadAlert = true
+            reloadAction = action
             return
         }
         do {
             try model.save(overwrite: overwrite)
+            if action == .saveAndClose { dismiss() }
         } catch {
             presentedError = AppError(
                 title: L10n.string("error.save.title"),

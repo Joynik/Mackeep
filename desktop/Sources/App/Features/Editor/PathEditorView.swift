@@ -3,8 +3,6 @@ import SwiftUI
 /// The list of the paths of an application.
 struct PathEditorView: View {
     @Environment(\.workspaceTheme) private var theme
-    /// The title of the list.
-    let title: String
 
     /// The paths.
     @Binding var paths: [EditorPath]
@@ -77,12 +75,6 @@ struct PathEditorView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
-            }
-
             if paths.isEmpty {
                 Text(L10n.string("editor.paths.empty"))
                     .font(.caption)
@@ -106,7 +98,7 @@ struct PathEditorView: View {
                                     ).icon
                         )
                         .foregroundStyle(
-                            !previewAvailable || path.exists ? theme.muted : Color.orange)
+                            !previewAvailable || path.exists ? theme.muted : theme.warning)
                         pathText(path.path)
                         Spacer(minLength: 8)
                         Button {
@@ -148,7 +140,7 @@ struct PathEditorView: View {
                     Button(L10n.string("editor.paths.add")) {
                         add()
                     }
-                    .buttonStyle(WorkspaceButton(primary: true))
+                    .buttonStyle(WorkspaceButton(primary: true, compact: true))
                     .accessibilityIdentifier("paths.add")
                     .disabled(newPath.trimmingCharacters(in: .whitespaces).isEmpty)
                 }

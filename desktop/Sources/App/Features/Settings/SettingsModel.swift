@@ -4,7 +4,6 @@ import Foundation
 @Observable
 @MainActor
 final class SettingsModel {
-    /// The engine of the storage.
     var engine: StorageEngine = .unconfigured
 
     /// The path of the storage, for the file system engine.
@@ -18,19 +17,17 @@ final class SettingsModel {
 
     var projectsEnabled = false
     var sqlite = SQLiteSettings()
+    var versionsEnabled = false
+    var versionsKept = 5
 
     /// Whether the CLI understands the external path setting.
     private(set) var supportsExternalPaths: Bool = false
 
-    /// The global exclusion rules.
     var globalExclude: [String] = []
 
-    /// The problems of the config file of Mackeep.
-    ///
     /// The broken rules are skipped, they do not stop Mackeep from working.
     private(set) var configErrors: [String] = []
 
-    /// The path of the config file of Mackeep.
     private(set) var configFilePath: String = ""
 
     private(set) var projectsFilePath = ""
@@ -44,13 +41,9 @@ final class SettingsModel {
     private(set) var volume: StorageVolume?
     private var storageRefresh: Task<Void, Never>?
 
-    /// The path of the binary of Mackeep.
     private(set) var mackeepPath: String = ""
 
-    /// The version of the binary of Mackeep.
-    ///
-    /// It is known when the capabilities of the tool are read, they arrive
-    /// after the start of the application.
+    /// The CLI version becomes available after capability discovery.
     var mackeepVersion: String {
         (capabilities?.version ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -60,23 +53,17 @@ final class SettingsModel {
 
     private(set) var isCheckingTool = false
 
-    /// What the binary of Mackeep can do.
     var capabilities: MackeepCapabilities?
 
-    /// The error shown to the user, when there is one.
     var presentedError: AppError?
 
-    /// Whether the settings are being read.
     private(set) var isLoading: Bool = false
 
-    /// Whether the settings were already read.
     private var hasLoaded: Bool = false
     private var savedValues: SavedValues?
 
-    /// The main config file of Mackeep.
     private var mainConfig: MainConfig?
 
-    /// The command line tool of Mackeep.
     private let command: MackeepCommand?
 
     init(
@@ -143,12 +130,9 @@ final class SettingsModel {
     }
 
     /// Whether the capabilities of the binary of Mackeep are known.
-    ///
     /// Compatibility messages are shown after the executable has been inspected.
     var isToolKnown: Bool { capabilities != nil }
 
-    /// The folder where the backup is written.
-    ///
     /// The tool of Mackeep knows the real path of the storage, it is used
     /// when it is known. Otherwise the folder is counted by the settings.
     var backupDirectory: String {
@@ -157,11 +141,8 @@ final class SettingsModel {
         return (storagePath as NSString).appendingPathComponent(directory)
     }
 
-    /// Read the configuration of Mackeep.
-    ///
     /// The work is done out of the main thread, so the window stays alive.
-    /// The settings are only read once, the view asks for them when it is
-    /// shown for the first time.
+    /// Load settings once when the view first appears.
     func load() {
         guard let command, !hasLoaded else { return }
 
@@ -176,7 +157,6 @@ final class SettingsModel {
         }
     }
 
-    /// What is read from Mackeep.
     private struct LoadResult: Sendable {
         /// The configuration of Mackeep.
         let config: MackeepConfig?
@@ -200,12 +180,11 @@ final class SettingsModel {
         let globalExclude: [String]
         let projectsEnabled: Bool
         let sqlite: SQLiteSettings
+        let versionsEnabled: Bool
+        let versionsKept: Int
     }
 
-    /// Read the configuration of Mackeep.
-    ///
     /// - Parameter command: The command line tool of Mackeep.
-    /// - Returns: What was read.
     nonisolated private static func load(with command: MackeepCommand) -> LoadResult {
         do {
             let config: MackeepConfig = try command.runJSON(
@@ -233,9 +212,6 @@ final class SettingsModel {
         }
     }
 
-    /// Take what was read from Mackeep.
-    ///
-    /// - Parameter result: What was read.
     private func apply(_ result: LoadResult) {
         isLoading = false
 
@@ -279,6 +255,9 @@ final class SettingsModel {
         if let document: INIDocument = result.document {
             mainConfig = MainConfig(url: url, document: document)
             sqlite = SQLiteSettings(document: document)
+            versionsEnabled = ["true", "yes", "on", "1"].contains(
+                document.value(forKey: "enabled", inSection: "versions")?.lowercased() ?? "")
+            versionsKept = Int(document.value(forKey: "keep", inSection: "versions") ?? "") ?? 5
         }
         savedValues = currentValues
     }
@@ -293,6 +272,10 @@ final class SettingsModel {
             directory: directory
         )
         mainConfig.setProjectsEnabled(projectsEnabled)
+        let countChanged = versionsKept != savedValues?.versionsKept
+        if versionsEnabled != savedValues?.versionsEnabled || countChanged {
+            mainConfig.setVersions(enabled: versionsEnabled, keep: versionsKept)
+        }
         sqlite.normalize()
         if sqlite != savedValues?.sqlite { mainConfig.setSQLite(sqlite) }
         mainConfig.setGlobalExclude(globalExclude)
@@ -305,6 +288,7 @@ final class SettingsModel {
             let changed =
                 savedValues?.engine != engine || savedValues?.storagePath != storagePath
                 || savedValues?.directory != directory
+                || savedValues?.versionsEnabled != versionsEnabled
             savedValues = currentValues
             if changed {
                 resolveStorage(nil)
@@ -319,6 +303,8 @@ final class SettingsModel {
                 globalExclude = savedValues.globalExclude
                 projectsEnabled = savedValues.projectsEnabled
                 sqlite = savedValues.sqlite
+                versionsEnabled = savedValues.versionsEnabled
+                versionsKept = savedValues.versionsKept
             }
             presentedError = AppError(
                 title: L10n.string("error.save.title"),
@@ -331,21 +317,19 @@ final class SettingsModel {
         SavedValues(
             engine: engine, storagePath: storagePath, directory: directory,
             allowExternalPaths: allowExternalPaths, globalExclude: globalExclude,
-            projectsEnabled: projectsEnabled, sqlite: sqlite)
+            projectsEnabled: projectsEnabled, sqlite: sqlite, versionsEnabled: versionsEnabled,
+            versionsKept: versionsKept)
     }
 
-    /// Add a global exclusion rule.
-    ///
-    /// - Parameter pattern: The rule.
+}
+
+extension SettingsModel {
     func addGlobalExclude(_ pattern: String) {
         let rule: String = pattern.trimmingCharacters(in: .whitespaces)
         guard !rule.isEmpty, !globalExclude.contains(rule) else { return }
         globalExclude.append(rule)
     }
 
-    /// Remove a global exclusion rule.
-    ///
-    /// - Parameter pattern: The rule.
     func removeGlobalExclude(_ pattern: String) {
         globalExclude.removeAll { $0 == pattern }
     }

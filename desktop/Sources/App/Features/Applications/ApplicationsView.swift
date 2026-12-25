@@ -34,15 +34,9 @@ struct ApplicationsView: View {
             let visible = model.visibleApplications
             list(visible)
             Divider()
-            HStack {
-                Text(L10n.string("applications.count", visible.count))
-                Spacer()
-                Label(
-                    String(visible.filter { model.isEnabled($0) }.count),
-                    systemImage: "checkmark.square"
-                )
-                .help(L10n.string("filter.applications.enabled"))
-            }.font(.callout).foregroundStyle(theme.muted).padding(14)
+            BrowserFooter(
+                title: L10n.string("applications.count", visible.count),
+                enabled: visible.count(where: model.isEnabled))
         }
         .navigationTitle(L10n.string("section.applications.title"))
         .appError($model.presentedError)
@@ -179,7 +173,7 @@ struct ApplicationsView: View {
             source: application
         )
         copy.name = "\(application.name)-copy"
-        copy.displayName = "\(application.displayName) (copy)"
+        copy.displayName = L10n.string("editor.copyName", application.displayName)
         sheet = .creator(copy)
     }
 

@@ -5,6 +5,7 @@ struct ProjectsView: View {
     @Environment(\.workspaceTheme) private var theme
     @Environment(\.openWindow) private var openWindow
     @Bindable var model: ProjectsModel
+    @State private var recovering = false
     @State private var editing: MackeepProject?
     @State private var deleting: MackeepProject?
 
@@ -13,7 +14,12 @@ struct ProjectsView: View {
             VStack(spacing: 0) {
                 toolbar
                 Divider()
-                list
+                let visible = model.visibleProjects
+                list(visible)
+                Divider()
+                BrowserFooter(
+                    title: L10n.string("projects.count", visible.count),
+                    enabled: visible.count(where: \.enabled))
             }
         } detail: {
             Group {
@@ -26,6 +32,10 @@ struct ProjectsView: View {
                         Label(L10n.string("section.projects.title"), systemImage: "folder")
                     } description: {
                         Text(L10n.string("projects.empty"))
+                    } actions: {
+                        if model.projects.isEmpty {
+                            Button(L10n.string("versions.recover")) { recovering = true }
+                        }
                     }
                 }
             }
@@ -35,6 +45,11 @@ struct ProjectsView: View {
         .task { await model.loadIfNeeded() }
         .disabled(model.isWorking || model.editingTemplate)
         .overlay { if model.isWorking { ProgressView() } }
+        .sheet(isPresented: $recovering) {
+            ProjectRecoveryView(model: model)
+                .onAppear { model.editingProject = true }
+                .onDisappear { model.editingProject = false }
+        }
         .sheet(item: $editing) { project in
             ProjectEditorView(model: model, project: project)
                 .onAppear { model.editingProject = true }
@@ -92,56 +107,44 @@ struct ProjectsView: View {
         }
     }
 
-    private var list: some View {
+    private func list(_ visible: [MackeepProject]) -> some View {
         List(selection: $model.selection) {
-            Section {
-                ForEach(model.visibleProjects) { project in
-                    HStack(spacing: 10) {
-                        Toggle(
-                            "",
-                            isOn: Binding(
-                                get: { project.enabled },
-                                set: { enabled in
-                                    Task { await model.setEnabled(enabled, project: project) }
-                                })
-                        )
-                        .labelsHidden()
-                        .toggleStyle(.checkbox)
-                        .accessibilityLabel(L10n.string("projects.include"))
-                        Image(systemName: "folder.fill").font(.title2).foregroundStyle(
-                            model.selection == project.id ? theme.text : theme.link)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(project.name).font(.body)
-                            Text(project.root)
-                                .font(.caption)
-                                .foregroundStyle(
-                                    model.selection == project.id
-                                        ? theme.text : theme.muted
-                                )
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                        .onTapGesture(count: 2) { editing = project }
+            ForEach(visible) { project in
+                HStack(spacing: 10) {
+                    inclusionToggle(project)
+                    Image(systemName: "folder.fill").font(.title2).foregroundStyle(
+                        model.selection == project.id ? theme.text : theme.link
+                    ).frame(width: 34, height: 34)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(project.name).font(.body.weight(.medium)).lineLimit(1).help(
+                            project.name)
+                        Text(project.root)
+                            .font(.caption)
+                            .foregroundStyle(
+                                model.selection == project.id
+                                    ? theme.text : theme.muted
+                            )
+                            .lineLimit(1)
+                            .truncationMode(.middle)
                     }
-                    .padding(.vertical, 9)
-                    .browserSelection(model.selection == project.id)
-                    .listRowSeparator(.hidden)
-                    .tag(project.id)
-                    .contextMenu {
-                        Button(L10n.string("applications.edit")) { editing = project }
-                        Button(L10n.string("applications.copy")) {
-                            model.selection = project.id
-                            copySelected()
-                        }
-                        Button(L10n.string("applications.delete"), role: .destructive) {
-                            deleting = project
-                        }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 2) { editing = project }
+                }
+                .padding(.vertical, AppControl.itemSpacing)
+                .browserSelection(model.selection == project.id)
+                .listRowSeparator(.hidden)
+                .tag(project.id)
+                .contextMenu {
+                    Button(L10n.string("applications.edit")) { editing = project }
+                    Button(L10n.string("applications.copy")) {
+                        model.selection = project.id
+                        copySelected()
+                    }
+                    Button(L10n.string("applications.delete"), role: .destructive) {
+                        deleting = project
                     }
                 }
-            } header: {
-                Text("\(L10n.string("section.projects.title")): \(model.visibleProjects.count)")
             }
         }
         .listStyle(.inset)
@@ -149,10 +152,24 @@ struct ProjectsView: View {
         .background(theme.panel)
     }
 
+    private func inclusionToggle(_ project: MackeepProject) -> some View {
+        Toggle(
+            "",
+            isOn: Binding(
+                get: { project.enabled },
+                set: { enabled in
+                    Task { await model.setEnabled(enabled, project: project) }
+                })
+        )
+        .labelsHidden()
+        .toggleStyle(.checkbox)
+        .accessibilityLabel(L10n.string("projects.include"))
+    }
+
     private func copySelected() {
         guard var copy = model.selectedProject else { return }
         copy.id = UUID().uuidString.lowercased()
-        copy.name = ""
+        copy.name = L10n.string("editor.copyName", copy.name)
         editing = copy
     }
 }

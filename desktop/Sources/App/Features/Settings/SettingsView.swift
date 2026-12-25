@@ -16,11 +16,22 @@ struct SettingsView: View {
     var body: some View {
         WorkspaceForm {
             storage
+            Section(L10n.string("versions.title")) {
+                WorkspaceToggle(
+                    title: L10n.string("versions.enabled"), isOn: $model.versionsEnabled
+                )
+                .onChange(of: model.versionsEnabled) { model.save() }
+                if model.versionsEnabled {
+                    Stepper(
+                        L10n.string("versions.count", model.versionsKept),
+                        value: $model.versionsKept, in: 1...100
+                    ).onChange(of: model.versionsKept) { model.save() }
+                }
+                Text(L10n.string("versions.help")).font(.caption).foregroundStyle(theme.muted)
+            }
             ProjectsSettingsSection(model: model)
             Section("SQLite") {
-                Toggle(L10n.string("editor.sqlite"), isOn: $model.sqlite.enabled)
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
+                WorkspaceToggle(title: L10n.string("editor.sqlite"), isOn: $model.sqlite.enabled)
                     .onChange(of: model.sqlite.enabled) { model.save() }
                 LabeledContent(L10n.string("settings.sqlite.extensions")) {
                     LeadingTextField(
@@ -91,20 +102,9 @@ struct SettingsView: View {
 
             if model.engine == .fileSystem {
                 LabeledContent(L10n.string("settings.storage.path")) {
-                    HStack(spacing: 8) {
-                        LeadingTextField(
-                            text: $model.storagePath,
-                            onSubmit: { model.save() }, onEditingEnded: { model.save() }
-                        )
-                        .appFieldStyle()
-                        .accessibilityLabel(L10n.string("settings.storage.path"))
-                        Button {
-                            chooseFolder()
-                        } label: {
-                            Image(systemName: "folder")
-                        }
-                        .help(L10n.string("settings.storage.choose"))
-                    }
+                    FolderField(
+                        path: $model.storagePath, title: L10n.string("settings.storage.path"),
+                        choose: L10n.string("settings.storage.choose"), commit: { model.save() })
                 }
             }
 
@@ -139,7 +139,7 @@ struct SettingsView: View {
                 } icon: {
                     Image(systemName: "exclamationmark.triangle.fill")
                 }
-                .foregroundStyle(.orange)
+                .foregroundStyle(theme.warning)
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -158,7 +158,7 @@ struct SettingsView: View {
                     } label: {
                         Image(systemName: "plus")
                     }
-                    .buttonStyle(WorkspaceButton(primary: true))
+                    .buttonStyle(WorkspaceButton(primary: true, compact: true))
                     .disabled(newExclude.isEmpty)
                     .help(L10n.string("settings.exclusions.add"))
                 }
@@ -212,22 +212,10 @@ struct SettingsView: View {
                 } label: {
                     Image(systemName: "folder")
                 }
+                .buttonStyle(WorkspaceButton(compact: true))
                 .help(L10n.string("settings.locations.reveal"))
                 .disabled(path.isEmpty)
             }
-        }
-    }
-
-    /// Choose the folder of the storage.
-    private func chooseFolder() {
-        let panel: NSOpenPanel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
-        panel.directoryURL = URL(fileURLWithPath: EditorPath.homeDirectory.path)
-        if panel.runModal() == .OK, let url: URL = panel.url {
-            model.storagePath = url.path
-            model.save()
         }
     }
 
@@ -245,27 +233,37 @@ struct SettingsView: View {
 
 /// Keep CLI-backed operations unavailable until both installed releases agree.
 struct ToolCompatibilityView: View {
+    @Environment(\.workspaceTheme) private var theme
     @Bindable var model: SettingsModel
 
     var body: some View {
-        if model.isCheckingTool || (!model.isToolKnown && !model.mackeepPath.isEmpty) {
-            ProgressView(L10n.string("settings.tool.checking"))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-            ContentUnavailableView {
-                Label(
-                    L10n.string("settings.tool.versionMismatch"),
-                    systemImage: "exclamationmark.triangle"
-                )
-            } description: {
-                Text(model.toolCompatibilityMessage)
-            } actions: {
-                Button(L10n.string("settings.tool.recheck")) {
-                    model.refreshToolCompatibility()
+        Group {
+            if model.isCheckingTool || (!model.isToolKnown && !model.mackeepPath.isEmpty) {
+                ProgressView(L10n.string("settings.tool.checking"))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                VStack(spacing: 12) {
+                    Image(systemName: "exclamationmark.triangle").font(.largeTitle)
+                        .foregroundStyle(theme.warning)
+                    Text(
+                        L10n.string(
+                            model.mackeepPath.isEmpty
+                                ? "onboarding.tool.missing" : "settings.tool.versionMismatch")
+                    )
+                    .font(.title3.weight(.semibold)).foregroundStyle(theme.text)
+                    Text(model.toolCompatibilityMessage).foregroundStyle(theme.muted)
+                        .textSelection(.enabled)
+                    if !model.mackeepPath.isEmpty {
+                        Button(L10n.string("settings.tool.recheck")) {
+                            model.refreshToolCompatibility()
+                        }
+                    }
                 }
-                .disabled(model.mackeepPath.isEmpty)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 430)
+                .padding(AppControl.formInset)
             }
-        }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).workspaceCanvas()
     }
 }
 

@@ -259,6 +259,12 @@ final class ApplicationsModel {
         return editor
     }
 
+    func releaseEditor(_ editor: ApplicationEditorModel) {
+        if !editor.hasUnsavedChanges, editors[editor.appName] === editor {
+            editors.removeValue(forKey: editor.appName)
+        }
+    }
+
     /// Set the applications of the list.
     ///
     /// - Parameter applications: The applications.

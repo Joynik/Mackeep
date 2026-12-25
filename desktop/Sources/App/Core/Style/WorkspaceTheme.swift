@@ -87,8 +87,10 @@ extension View {
         return Themed { theme in
             self.background(theme.input, in: shape)
                 .overlay {
-                    shape.strokeBorder(focused ? theme.link : theme.outline)
-                        .allowsHitTesting(false)
+                    shape.strokeBorder(
+                        focused ? theme.link : theme.outline, lineWidth: focused ? 2 : 1
+                    )
+                    .allowsHitTesting(false)
                 }
         }
     }
@@ -104,10 +106,10 @@ struct WorkspaceButton: ButtonStyle {
         let tone: ControlTone = !enabled ? .inactive : (primary ? .primary : .standard)
         let ink = configuration.role == .destructive ? theme.destructive : theme.text
         configuration.label
-            .font(compact ? .system(size: 14, weight: .semibold) : .body.weight(.medium))
+            .font(.body.weight(.medium))
             .foregroundStyle(enabled ? (primary ? Color.white : ink) : theme.muted)
             .padding(.horizontal, compact ? 8 : 12)
-            .frame(minWidth: 32, minHeight: compact ? AppControl.height : 32)
+            .frame(minWidth: 32, minHeight: compact ? AppControl.height : AppControl.actionHeight)
             .controlSurface(tone)
             .brightness(configuration.isPressed ? -0.09 : 0)
 
@@ -127,7 +129,7 @@ struct WorkspaceSegments: View {
                     Text(value ? titles.1 : titles.0)
                         .font(.body.weight(.medium))
                         .foregroundStyle(second == value ? theme.text : theme.muted)
-                        .frame(maxWidth: .infinity, minHeight: AppControl.height)
+                        .frame(maxWidth: .infinity, minHeight: AppControl.height - 6)
                         .background(
                             second == value ? theme.selection : Color.clear,
                             in: RoundedRectangle(cornerRadius: 4)
@@ -137,5 +139,15 @@ struct WorkspaceSegments: View {
                     .accessibilityAddTraits(second == value ? .isSelected : [])
             }
         }.padding(3).inputSurface(focused: false)
+    }
+}
+
+struct WorkspaceActionBar<Content: View>: View {
+    @Environment(\.workspaceTheme) private var theme
+    @ViewBuilder let content: Content
+    var body: some View {
+        HStack(spacing: AppControl.barInset) { content }
+            .padding(AppControl.barInset)
+            .background(theme.panel)
     }
 }

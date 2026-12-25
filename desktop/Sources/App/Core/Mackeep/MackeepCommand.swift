@@ -84,7 +84,7 @@ struct MackeepCommand: Sendable {
     func run(_ arguments: [String]) throws -> String {
         let result = try execute(arguments)
         try checkStatus(result)
-        return result.output
+        return try result.text(path: path)
     }
 
     /// Run the tool and decode its JSON answer.
@@ -94,21 +94,10 @@ struct MackeepCommand: Sendable {
     ///   - type: The type of the answer.
     /// - Returns: The answer of the command.
     func runJSON<T: Decodable>(_ arguments: [String], as type: T.Type) throws -> T {
-        let output: String = try run(arguments)
-        guard let data: Data = output.data(using: .utf8) else {
-            throw MackeepCommandError.invalidAnswer(path: path, message: "Not UTF-8")
-        }
+        let result = try execute(arguments)
+        try checkStatus(result)
         do {
-            let object = try JSONSerialization.jsonObject(with: data)
-            let objects =
-                (object as? [[String: Any]]) ?? (object as? [String: Any]).map { [$0] } ?? []
-            for object in objects {
-                guard object["schema_version"] as? Int == MackeepSchema.version else {
-                    throw MackeepCommandError.invalidAnswer(
-                        path: path, message: "Unsupported JSON schema")
-                }
-            }
-            return try JSONDecoder().decode(type, from: data)
+            return try JSONDecoder().decode(CheckedResponse<T>.self, from: result.output).value
         } catch {
             throw MackeepCommandError.invalidAnswer(
                 path: path,
@@ -129,6 +118,7 @@ struct MackeepCommand: Sendable {
     ) throws {
         var buffer = Data()
         var invalid: String?
+        var approval: RemovalApproval?
         var progress = EventProgress()
         func consume(_ data: Data) {
             guard !data.isEmpty, invalid == nil else { return }
@@ -142,9 +132,11 @@ struct MackeepCommand: Sendable {
                 onEvent(event)
             } catch {
                 struct Failure: Decodable { let error: MackeepError }
-                invalid =
-                    (try? JSONDecoder().decode(Failure.self, from: data))?.error.message
-                    ?? error.localizedDescription
+                let failure = try? JSONDecoder().decode(Failure.self, from: data).error
+                if let failure, failure.code == "mass_removal" {
+                    approval = RemovalApproval(failure)
+                }
+                invalid = failure?.message ?? error.localizedDescription
             }
         }
         let result = try execute(arguments) { chunk in
@@ -155,6 +147,7 @@ struct MackeepCommand: Sendable {
             }
         }
         consume(buffer)
+        if result.code != 0, let approval { throw approval }
         if result.code != 0, result.error.isEmpty, let invalid {
             throw MackeepCommandError.failed(path: path, code: result.code, message: invalid)
         }
@@ -237,11 +230,8 @@ struct MackeepCommand: Sendable {
         group.wait()
         if deadline?.finish() == true { throw MackeepCommandError.timedOut(path: path) }
         if cancellation?.isCancelled == true { throw CancellationError() }
-        guard let text = String(data: data, encoding: .utf8) else {
-            throw MackeepCommandError.invalidAnswer(path: path, message: "Output is not UTF-8")
-        }
         return CommandOutput(
-            output: text,
+            output: data,
             error: String(data: diagnostics.data, encoding: .utf8)
                 ?? "Command diagnostics are not UTF-8.",
             code: process.terminationStatus)
@@ -273,7 +263,14 @@ struct MackeepCommand: Sendable {
     }
 
     private struct CommandOutput {
-        let output: String
+        let output: Data
+
+        func text(path: String) throws -> String {
+            guard let value = String(data: output, encoding: .utf8) else {
+                throw MackeepCommandError.invalidAnswer(path: path, message: "Output is not UTF-8")
+            }
+            return value
+        }
         let error: String
         let code: Int32
     }
@@ -285,10 +282,33 @@ struct MackeepCommand: Sendable {
         if result.code != 0 {
             throw MackeepCommandError.failed(
                 path: path, code: result.code,
-                message: result.error.isEmpty ? result.output : result.error)
+                message: result.error.isEmpty ? try result.text(path: path) : result.error)
         }
     }
 
+}
+
+private struct CheckedResponse<Value: Decodable>: Decodable {
+    let value: Value
+
+    private enum Key: String, CodingKey { case version = "schema_version" }
+
+    init(from decoder: Decoder) throws {
+        if var items = try? decoder.unkeyedContainer() {
+            while !items.isAtEnd { try Self.validate(items.superDecoder()) }
+        } else {
+            try Self.validate(decoder)
+        }
+        value = try Value(from: decoder)
+    }
+
+    private static func validate(_ decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: Key.self)
+        guard try fields.decode(Int.self, forKey: .version) == MackeepSchema.version else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .version, in: fields, debugDescription: "Unsupported JSON schema")
+        }
+    }
 }
 
 /// The capabilities of the tool of Mackeep.

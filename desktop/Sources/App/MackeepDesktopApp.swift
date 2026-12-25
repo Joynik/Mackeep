@@ -10,9 +10,7 @@ struct MackeepDesktopApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .environment(environment)
-                .environment(\.locale, environment.language.resolvedLocale)
-                .workspaceAppearance(environment)
+                .workspaceWindow(environment)
                 .onAppear { delegate.backup = environment.backup }
                 .onReceive(
                     NotificationCenter.default.publisher(
@@ -43,9 +41,7 @@ struct MackeepDesktopApp: App {
 
         Window(L10n.string("templates.title"), id: "templates") {
             TemplatesView(model: environment.projects)
-                .environment(environment)
-                .environment(\.locale, environment.language.resolvedLocale)
-                .workspaceAppearance(environment)
+                .workspaceWindow(environment)
         }
         .defaultSize(width: 780, height: 570)
         .windowResizability(.contentMinSize)
@@ -58,26 +54,21 @@ struct MackeepDesktopApp: App {
                     ToolCompatibilityView(model: environment.settings)
                 }
             }
-            .environment(environment)
-            .environment(\.locale, environment.language.resolvedLocale)
-            .workspaceAppearance(environment)
+            .workspaceWindow(environment)
         }
         .defaultSize(width: 820, height: 600)
         .windowResizability(.contentMinSize)
 
         // The window of the editor of an application
         WindowGroup(for: String.self) { $appName in
-            if !environment.settings.isToolSupported {
-                ToolCompatibilityView(model: environment.settings)
-                    .environment(environment)
-            } else if let appName: String {
-                if let model = environment.editor(for: appName) {
+            Group {
+                if !environment.settings.isToolSupported {
+                    ToolCompatibilityView(model: environment.settings)
+                } else if let appName, let model = environment.editor(for: appName) {
                     ApplicationEditorView(model: model)
-                        .environment(\.locale, environment.language.resolvedLocale)
-                        .workspaceAppearance(environment)
-                        .environment(environment)
                 }
             }
+            .workspaceWindow(environment)
         }
         .defaultSize(width: 780, height: 640)
     }
@@ -100,5 +91,13 @@ final class MackeepAppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         return .terminateLater
+    }
+}
+
+extension View {
+    @MainActor fileprivate func workspaceWindow(_ environment: AppEnvironment) -> some View {
+        self.environment(environment)
+            .environment(\.locale, environment.language.resolvedLocale)
+            .workspaceAppearance(environment)
     }
 }

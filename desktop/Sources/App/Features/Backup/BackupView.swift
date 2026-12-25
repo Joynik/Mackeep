@@ -16,7 +16,7 @@ struct BackupView: View {
     var body: some View {
         VStack(spacing: 0) {
             if model.displayedCommand != nil {
-                actions.background(theme.panel)
+                actions.frame(maxWidth: .infinity, alignment: .leading).background(theme.panel)
                 Divider()
             }
             content
@@ -25,6 +25,22 @@ struct BackupView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .navigationTitle(L10n.string("section.backup.title"))
         .appError($model.presentedError)
+        .confirmationDialog(
+            L10n.string("versions.warning"),
+            isPresented: Binding(
+                get: { model.removalApproval != nil },
+                set: { if !$0 { model.removalApproval = nil } }),
+            titleVisibility: .visible, presenting: model.removalApproval
+        ) { approval in
+            Button(L10n.string("backup.previewPlan")) { model.dryRun() }
+            Button(L10n.string("backup.run"), role: .destructive) {
+                model.approvedToken = approval.token
+                model.backup()
+            }
+            Button(L10n.string("backup.restore.cancel"), role: .cancel) {}
+        } message: { approval in
+            Text(L10n.string("versions.remove", approval.count, approval.total))
+        }
         // The controls of the window have the same height, so they line up.
         .appControlSize()
         .buttonStyle(WorkspaceButton())
@@ -136,7 +152,8 @@ struct BackupView: View {
 
     /// Plans and execution results use the same table, with an explicit operation heading.
     private var report: some View {
-        let rows = model.visibleActions
+        let all = model.reportActions
+        let rows = all.filter { model.filter.matches($0) }
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
                 let operation =
@@ -153,7 +170,7 @@ struct BackupView: View {
                         systemImage: record.succeeded
                             ? "checkmark.circle" : "exclamationmark.triangle"
                     )
-                    .foregroundStyle(record.succeeded ? theme.success : Color.red)
+                    .foregroundStyle(record.succeeded ? theme.success : theme.destructive)
                     .accessibilityIdentifier(record.succeeded ? "backup.success" : "backup.failure")
                 }
                 Spacer()
@@ -181,7 +198,7 @@ struct BackupView: View {
                     Label(
                         L10n.string("backup.reviewError"), systemImage: "exclamationmark.triangle"
                     )
-                    .font(.callout).padding(.horizontal, 12)
+                    .font(.callout).foregroundStyle(theme.destructive).padding(.horizontal, 12)
                 }
                 Text(verbatim: message)
                     .font(.callout)
@@ -197,22 +214,21 @@ struct BackupView: View {
                     }
                 }
                 .workspacePicker()
-                .frame(width: 160)
+                .frame(minWidth: 130, alignment: .leading)
 
-                if let summary: MackeepSummary = model.summary {
-                    Text(
-                        L10n.string(
-                            "backup.summary",
-                            rows.count,
-                            summary.files ?? 0,
-                            ByteCountFormatter.string(
-                                fromByteCount: Int64(summary.totalBytes),
-                                countStyle: .file
-                            )
-                        )
-                    )
-                    .font(.caption)
-                    .foregroundStyle(theme.muted)
+                if let summary = model.summary {
+                    let files = !model.isPreview ? summary.files : nil
+                    let size = Int64(summary.totalBytes).formatted(.byteCount(style: .file))
+                    let totals = L10n.string(
+                        files == nil ? "backup.totalEntries" : "backup.totalFiles",
+                        files ?? summary.restoreTotals?.entries ?? summary.totalActions, size)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(
+                            L10n.string(
+                                summary.truncated == true ? "backup.shownLoaded" : "backup.shown",
+                                rows.count, all.count))
+                        Text(totals).foregroundStyle(theme.muted)
+                    }.font(.callout).monospacedDigit()
                 }
 
                 Spacer(minLength: 12)
@@ -223,7 +239,7 @@ struct BackupView: View {
             if model.summary?.truncated == true {
                 Text(L10n.string("backup.result.truncated"))
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(theme.warning)
                     .padding(.horizontal, 12)
                     .padding(.bottom, 8)
             }
@@ -302,7 +318,7 @@ extension BackupView {
                                         ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
                                 )
                                 .foregroundStyle(
-                                    record.succeeded ? theme.success : Color.orange
+                                    record.succeeded ? theme.success : theme.destructive
                                 )
                                 .accessibilityLabel(
                                     L10n.string(

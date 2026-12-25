@@ -17,7 +17,7 @@ struct ApplicationDetailView: View {
                         Text(application.displayName).font(.title.weight(.semibold)).textSelection(
                             .enabled)
                         Text(application.name).font(.callout.monospaced()).foregroundStyle(
-                            .secondary)
+                            theme.muted)
                         Text(
                             L10n.string(
                                 application.isCustom
@@ -32,10 +32,11 @@ struct ApplicationDetailView: View {
                             get: { model.isEnabled(application) },
                             set: { model.setEnabled($0, for: application) })
                     )
-                    .labelsHidden().toggleStyle(.switch)
+                    .labelsHidden().appSwitchSize()
                 }
                 if let error = application.error {
-                    Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                    Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(
+                        theme.destructive)
                 }
                 DetailMetrics(
                     bytes: model.scans[application.name]?.bytes,
@@ -168,13 +169,13 @@ struct PathCard: View {
         ForEach(Array(paths.enumerated()), id: \.offset) { index, file in
             if !file.exists && (index == 0 || paths[index - 1].exists) {
                 Text(L10n.string("backup.filter.missing")).font(.caption.bold())
-                    .foregroundStyle(.orange).padding(.horizontal, 14).padding(.top, 10)
+                    .foregroundStyle(theme.warning).padding(.horizontal, 14).padding(.top, 10)
             } else if index > 0 {
                 Divider()
             }
             HStack(spacing: 12) {
                 Image(systemName: file.icon)
-                    .foregroundStyle(file.exists ? theme.link : Color.orange).frame(width: 18)
+                    .foregroundStyle(file.exists ? theme.link : theme.warning).frame(width: 18)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(file.name).font(.body.weight(.medium))
                     if file.path.contains("/") {

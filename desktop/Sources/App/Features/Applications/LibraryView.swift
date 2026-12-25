@@ -25,8 +25,8 @@ struct LibraryView: View {
                     L10n.string("filter.applications.installed"),
                     isOn: $showsInstalled
                 )
-                .toggleStyle(.switch)
                 .appSwitchSize()
+                .font(.body)
                 .fixedSize()
                 Button {
                     Task { await model.updateLibrary() }
@@ -64,6 +64,7 @@ struct LibraryView: View {
                 .accessibilityLabel(L10n.string("applications.library.checkUpdates"))
                 .accessibilityIdentifier("applications.library.checkUpdates")
             }
+            .buttonStyle(WorkspaceButton(compact: true))
             .appControlSize()
             .padding(16)
             Divider()
@@ -167,7 +168,7 @@ struct LibraryView: View {
                     ))
             } else if let error = model.libraryError {
                 Label(error, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(theme.destructive)
                     .textSelection(.enabled)
             } else if let checkedAt = model.libraryCheckedAt {
                 Text(L10n.string("applications.library.checked"))
@@ -242,7 +243,9 @@ struct ApplicationRow: View {
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2, perform: onEdit)
             if let error = application.error {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).help(
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(
+                    theme.destructive
+                ).help(
                     error)
             }
             let source = L10n.string(
@@ -278,7 +281,7 @@ private struct LibraryDefinitionRow: View {
                         systemImage: "minus.circle"
                     )
                     .font(.callout)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(theme.warning)
                     .accessibilityIdentifier("applications.library.removed")
                 } else if model.libraryUpdates.contains(application.name) {
                     Image(systemName: "arrow.down.circle.fill")

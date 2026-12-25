@@ -2,11 +2,13 @@ import SwiftUI
 
 /// The look of the controls of the application.
 ///
-/// All the buttons, the fields and the lists have the same height, so they
-/// stand in one line and the panels look the same in every window.
+/// Fields, menus and adjacent buttons share a row height. Standalone actions are taller.
 enum AppControl {
-    /// The height of the controls.
     static let height: CGFloat = 28
+    static let actionHeight: CGFloat = 32
+    static let formInset: CGFloat = 24
+    static let barInset: CGFloat = 12
+    static let itemSpacing: CGFloat = 8
     static let fieldInset: CGFloat = 8
 }
 
@@ -20,13 +22,54 @@ extension View {
         controlSize(.large)
     }
 
-    /// Make the switches of the view smaller.
-    ///
-    /// The switch of macOS has no medium size, it is a bit smaller than the
-    /// large one.
     func appSwitchSize() -> some View {
-        controlSize(.large)
-            .scaleEffect(0.9)
+        toggleStyle(.switch).controlSize(.small)
+    }
+}
+
+struct WorkspaceToggle: View {
+    let title: String
+    @Binding var isOn: Bool
+
+    var body: some View {
+        HStack {
+            Text(title).font(.body).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: AppControl.itemSpacing)
+            Toggle(title, isOn: $isOn).labelsHidden().appSwitchSize()
+        }.frame(minHeight: AppControl.height)
+    }
+}
+
+struct FolderField: View {
+    @Binding var path: String
+    let title: String
+    let choose: String
+    var commit: (() -> Void)?
+
+    var body: some View {
+        HStack(spacing: AppControl.itemSpacing) {
+            LeadingTextField(
+                text: $path, monospaced: true, onSubmit: commit, onEditingEnded: commit
+            )
+            .appFieldStyle()
+            .accessibilityLabel(title)
+            Button {
+                let panel = NSOpenPanel()
+                panel.canChooseFiles = false
+                panel.canChooseDirectories = true
+                panel.allowsMultipleSelection = false
+                panel.directoryURL = EditorPath.homeDirectory
+                if panel.runModal() == .OK, let url = panel.url {
+                    path = url.path
+                    commit?()
+                }
+            } label: {
+                Image(systemName: "folder")
+            }
+            .buttonStyle(WorkspaceButton(compact: true))
+            .accessibilityLabel(choose + " · " + title)
+            .help(choose)
+        }
     }
 }
 

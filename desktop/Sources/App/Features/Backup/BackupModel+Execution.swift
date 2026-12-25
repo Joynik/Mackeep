@@ -9,6 +9,7 @@ private struct BackupExecutionResult: Sendable {
     let actions: [MackeepAction]
     let summary: MackeepSummary
     let message: String?
+    let approval: RemovalApproval?
 }
 
 extension BackupModel {
@@ -26,7 +27,10 @@ extension BackupModel {
         if name != "restore" { resetResults(command: name, preview: false) }
 
         Task {
-            defer { finishOperation() }
+            defer {
+                approvedToken = nil
+                finishOperation()
+            }
             do {
                 try await performRun(
                     command: command, name: name, application: application,
@@ -88,6 +92,7 @@ extension BackupModel {
         var arguments = ["--json", "restore"]
         if let application { arguments.append(application) }
         arguments.append("--dry-run")
+        if let archive { arguments.append("--archive=" + archive) }
 
         let current = try await Task.detached {
             try previewCommand.runJSON(arguments, as: MackeepPlan.self)
@@ -153,7 +158,12 @@ extension BackupModel {
         var arguments = ["--json", name]
         if let application { arguments.append(application) }
         // The user has confirmed replacement in the restore sheet.
-        if name == "restore" { arguments.append("--force") }
+        if name == "restore" {
+            arguments.append("--force")
+            if let archive { arguments.append("--archive=" + archive) }
+        } else if let approvedToken {
+            arguments.append("--allow-removal=" + approvedToken)
+        }
         return arguments
     }
 
@@ -167,6 +177,10 @@ extension BackupModel {
         _ result: BackupExecutionResult, token: CommandCancellation,
         name: String, application: String?
     ) {
+        if let approval = result.approval, !token.isCancelled {
+            removalApproval = approval
+            return
+        }
         executionActions = result.actions
         executionSummary = result.summary
         let message = token.isCancelled ? L10n.string("backup.cancelled") : result.message
@@ -217,6 +231,7 @@ extension BackupModel {
         var processed = 0
         var bytes = 0
         var message: String?
+        var approval: RemovalApproval?
         do {
             try command.streamEvents(arguments, allowEmpty: allowEmpty) { event in
                 if let app = event.app { apps.insert(app) }
@@ -232,6 +247,8 @@ extension BackupModel {
                 if event.event == "done" { processed = files }
                 continuation.yield(OperationUpdate(event: event, processed: processed))
             }
+        } catch let request as RemovalApproval {
+            approval = request
         } catch is CancellationError { message = "cancelled" } catch {
             message = error.localizedDescription
         }
@@ -242,7 +259,7 @@ extension BackupModel {
                 apps: apps.sorted(), actions: counts, totalActions: total,
                 totalBytes: bytes, files: files, truncated: total > actionLimit,
                 limit: actionLimit),
-            message: message)
+            message: message, approval: approval)
     }
 
     /// Live rows may be coalesced; execution replaces them with the collected result.

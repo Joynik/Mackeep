@@ -231,6 +231,9 @@ final class MackeepDesktopUITests: XCTestCase {
             folders.element(boundBy: 0).value as? String,
             directory.appendingPathComponent(".mackeep").path)
     }
+}
+
+extension MackeepDesktopUITests {
     func testCreatingAnApplicationOpensItsEditor() throws {
         try startTheApplication()
         let create = application.buttons["applications.create.button"]
@@ -253,7 +256,52 @@ final class MackeepDesktopUITests: XCTestCase {
         name.typeText("New App")
         XCTAssertEqual(name.value as? String, "New App")
         application.buttons["editor.create.confirm"].click()
-        XCTAssertTrue(application.windows["New App"].waitForExistence(timeout: 20))
+        let editor = application.windows["New App"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 20))
+        checkSaveActions()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(window.exists)
+    }
+
+    func testProjectSaveAndClose() throws {
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/templates.sh")
+        application.launchEnvironment["MACKEEP_TEST_CLI"] = fixture.path
+        try startTheApplication()
+        for id in ["sidebar.projects", "projects.create.button"] {
+            let button = application.buttons[id]
+            XCTAssertTrue(button.waitForExistence(timeout: 10))
+            button.click()
+        }
+        let name = application.textFields["projects.editor.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.click()
+        name.typeText("Echo")
+        let root = application.textFields["projects.editor.root"]
+        root.click()
+        root.typeText(directory.appendingPathComponent("Echo").path)
+        checkSaveActions()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(application.staticTexts["Echo"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    private func checkSaveActions() {
+        let save = application.buttons["editor.save"]
+        let close = application.buttons["editor.saveAndClose"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        save.click()
+        XCTAssertTrue(close.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        close.click()
+        // macOS renders the confirmation as a native alert sheet and can drop button identifiers.
+        let alert = application.sheets["alert"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Cancel"].click()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(close.exists)
+        close.click()
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Save and Close"].click()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10))
     }
 
 }

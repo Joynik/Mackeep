@@ -14,14 +14,18 @@ for CLI setup and manual disk images.
   definitions must be copied before editing.
 - **Editor:** change a custom application's paths and exclusions, and search for its files in known
   locations or with Spotlight. Search uses the text you enter; an empty query does not start a
-  search.
+  search. In both the application and project editors, **Save** (⌘S) keeps the editor open.
+  **Save and Close** asks for confirmation and closes the editor only after a successful save.
 - **Projects:** enable this optional tab in Settings. Create, copy, edit, delete, search, and filter
   independent project definitions. Enter a unique name and an absolute root folder. Enter files,
   folders, and exclusions relative to that root, one per line; `.` selects the entire project. Check
   a project to include it in global backup and restore. There is no library, installation detection,
   or `.config` section. Disabling the feature hides the tab and skips projects, while keeping
   definitions and backups. Deleting a project removes its definition only.
-- **Backup/Restore:** preview operations and execute them through the CLI.
+- **Backup/Restore** lets you select a dated archive, preview local removals and approve large
+  backup deletions. Enable [version archives](../doc/README.md#full-version-archives) in Settings
+  and choose how many to keep. On a new Mac, use **Recover projects** in the empty Projects view to
+  import definitions and choose new roots before restoring files.
 - **Settings:** storage, shared exclusions, external-path permission, language, and appearance.
 
 Backup configuration lives in the same INI files as the CLI (`~/.mackeep.cfg`, `~/.mackeep/*.cfg`,
@@ -64,12 +68,17 @@ indicator after ten seconds without an event.
 Dry runs, backups, and restores share an action table with an operation heading. Execution rows come
 from CLI events; up to 5,000 rows are shown, with a truncation notice and full-run totals. Backup
 tables hide separate conflict rows; restore rows show an overwrite warning icon with a tooltip
-beside the copy action. History also includes new CLI backup/restore runs, including
-`backup --summary`, and reloads when its window opens. History can be cleared from its window
-without removing backup files. History is private (`0600`); read/write errors are shown. Before
-replacing damaged history, the app preserves it as `history.json.bak` (or a distinct `.bak` file if
-one exists) in the same directory. The information icon explains copy mode and the CLI-only link
-mode.
+beside the copy action. The filter counts displayed rows separately from operation totals. Restore
+confirmation lists local removals first. When an older CLI truncates a plan without providing
+complete counts, the app reports that limitation. Archives with the same displayed time use a short
+identifier or the full filename to distinguish them. On narrow screens, expand a history entry to
+select and copy its error message.
+
+History also includes new CLI backup/restore runs, including `backup --summary`, and reloads when
+its window opens. History can be cleared from its window without removing backup files. History is
+private (`0600`); read/write errors are shown. Before replacing damaged history, the app preserves
+it as `history.json.bak` (or a distinct `.bak` file if one exists) in the same directory. The
+information icon explains copy mode and the CLI-only link mode.
 
 ## Build and test
 

@@ -79,12 +79,18 @@ struct MackeepConfig: Codable, Equatable, Sendable {
     var projectsEnabled: Bool?
     var storageConfigured: Bool?
     var supportsSafeCancellation: Bool?
+    var versionsEnabled: Bool?
+    var cloudArchives: Bool?
+    var archives: [String]?
 
     enum CodingKeys: String, CodingKey {
         case allowExternalPaths = "allow_external_paths"
         case projectsEnabled = "projects_enabled"
         case storageConfigured = "storage_configured"
         case supportsSafeCancellation = "supports_safe_cancellation"
+        case versionsEnabled = "versions_enabled"
+        case cloudArchives = "cloud_archives"
+        case archives
         case schemaVersion = "schema_version"
         case version
         case configFile = "config_file"
@@ -260,6 +266,7 @@ struct MackeepSummary: Codable, Equatable, Sendable {
 
     /// Fingerprint of every action, including those omitted from a truncated plan.
     var actionDigest: String?
+    var restoreTotals: RestoreTotals?
 
     enum CodingKeys: String, CodingKey {
         case apps
@@ -270,6 +277,7 @@ struct MackeepSummary: Codable, Equatable, Sendable {
         case truncated
         case limit
         case actionDigest = "action_digest"
+        case restoreTotals = "restore_totals"
     }
 }
 
@@ -366,4 +374,17 @@ struct MackeepError: Codable, Equatable, Sendable {
 
     /// The message of the error.
     let message: String
+    var count: Int?
+    var total: Int?
+    var token: String?
+}
+
+/// Counts of restore destinations across the entire preview.
+struct RestoreTotals: Codable, Equatable, Sendable {
+    var new = 0
+    var replace = 0
+    var skip = 0
+    var remove = 0
+
+    var entries: Int { new + replace + skip + remove }
 }

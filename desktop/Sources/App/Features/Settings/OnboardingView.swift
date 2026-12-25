@@ -51,7 +51,11 @@ struct OnboardingView: View {
                 applicationsStep
             }
 
+            Spacer(minLength: 0)
             HStack {
+                if step == .storage && !settings.storageAvailable && !checking {
+                    Button(L10n.string("onboarding.later")) { step = .applications }
+                }
                 Spacer()
                 if step != .findTool {
                     Button(L10n.string("onboarding.back")) {
@@ -61,18 +65,23 @@ struct OnboardingView: View {
                 Button(nextTitle) {
                     next()
                 }
+                .buttonStyle(WorkspaceButton(primary: true))
                 .keyboardShortcut(.defaultAction)
+                .disabled(step == .storage && (checking || !settings.storageAvailable))
             }
         }
-        .padding(28)
+        .padding(AppControl.formInset)
         .frame(width: 560, height: 420)
         .workspaceCanvas()
         // The controls of the window have the same height, so they line up.
         .appControlSize()
+        .appError($settings.presentedError)
         .onAppear {
             settings.load()
         }
     }
+
+    private var checking: Bool { settings.isLoading || settings.checkingStorage }
 
     /// The title of the button that goes to the next step.
     private var nextTitle: String {
@@ -111,7 +120,7 @@ struct OnboardingView: View {
                     L10n.string("onboarding.tool.missing"),
                     systemImage: "exclamationmark.triangle"
                 )
-                .foregroundStyle(.orange)
+                .foregroundStyle(theme.warning)
                 Text(L10n.string("onboarding.tool.help"))
                     .font(.caption)
                     .foregroundStyle(theme.muted)
@@ -120,7 +129,7 @@ struct OnboardingView: View {
                     L10n.string("settings.tool.versionMismatch"),
                     systemImage: "exclamationmark.triangle"
                 )
-                .foregroundStyle(.orange)
+                .foregroundStyle(theme.warning)
                 Text(settings.toolCompatibilityMessage)
                     .font(.caption)
                     .foregroundStyle(theme.muted)
@@ -139,12 +148,9 @@ struct OnboardingView: View {
             .workspacePicker()
             .onChange(of: settings.engine) { settings.save() }
             if settings.engine == .fileSystem {
-                LeadingTextField(
-                    text: $settings.storagePath,
-                    placeholder: L10n.string("settings.storage.path"),
-                    onSubmit: { settings.save() }, onEditingEnded: { settings.save() }
-                )
-                .appFieldStyle()
+                FolderField(
+                    path: $settings.storagePath, title: L10n.string("settings.storage.path"),
+                    choose: L10n.string("settings.storage.choose"), commit: { settings.save() })
             }
 
             StorageStatus(model: settings)
@@ -163,13 +169,10 @@ struct OnboardingView: View {
                 .font(.callout)
 
             List(availableApplications, id: \.name) { application in
-                HStack {
+                Label {
                     Text(application.displayName)
-                    Spacer()
-                    if applications.isInstalled(application) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(theme.link)
-                    }
+                } icon: {
+                    Image(systemName: "app").foregroundStyle(theme.link)
                 }
             }
             .frame(height: 180).scrollContentBackground(.hidden).workspaceSurface()
@@ -188,6 +191,9 @@ struct OnboardingView: View {
             step = .storage
         case .storage:
             settings.save()
+            guard !checking, settings.storageAvailable, settings.presentedError == nil else {
+                return
+            }
             step = .applications
         case .applications:
             dismiss()

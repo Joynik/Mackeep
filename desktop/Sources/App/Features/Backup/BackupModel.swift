@@ -23,6 +23,7 @@ final class BackupModel {
 
         /// The files of the backup that are now excluded.
         case stale
+        case localRemoval
 
         var id: String { rawValue }
 
@@ -34,6 +35,7 @@ final class BackupModel {
             case .skipped: L10n.string("backup.filter.skipped")
             case .missing: L10n.string("backup.filter.missing")
             case .conflict: L10n.string("backup.filter.conflict")
+            case .localRemoval: L10n.string("versions.removeLocal")
             case .stale: L10n.string("backup.filter.stale")
             }
         }
@@ -46,7 +48,10 @@ final class BackupModel {
             case .skipped: action.action == "skip_excluded"
             case .missing: action.action == "skip_missing"
             case .conflict: action.action == "conflict"
-            case .stale: action.action == "stale_in_backup"
+            case .localRemoval: action.action == "remove_local"
+            case .stale:
+                action.action != "remove_local"
+                    && (action.willRemove == true || action.action == "stale_in_backup")
             }
         }
     }
@@ -85,6 +90,10 @@ final class BackupModel {
 
     /// The token of the running command.
     var cancellation: CommandCancellation?
+    var removalApproval: RemovalApproval?
+    var approvedToken: String?
+    var archive: String?
+    var archiveNames: [String] = []
     var plannedCommand: String?
     var canCancel = false
     var isStopping = false
@@ -135,7 +144,10 @@ final class BackupModel {
     }
 
     /// Overwrites are warnings attached to copy rows, never separate actions.
-    var availableFilters: [PlanFilter] { PlanFilter.allCases.filter { $0 != .conflict } }
+    var availableFilters: [PlanFilter] {
+        let hidden: PlanFilter = displayedCommand == "restore" ? .stale : .localRemoval
+        return PlanFilter.allCases.filter { $0 != .conflict && $0 != hidden }
+    }
 
     func willOverwrite(_ action: MackeepAction) -> Bool {
         guard displayedCommand == "restore", action.action == "copy" else { return false }
@@ -226,7 +238,9 @@ final class BackupModel {
     /// The work is done out of the main thread, so the window stays alive.
     ///
     /// - Parameter application: The application, when there is one.
-    func dryRunRestore(application: String? = nil) {
+    func dryRunRestore(application: String? = nil, archive: String? = nil) {
+        guard !isRunning else { return }
+        self.archive = archive
         computePlan(of: "restore", application: application)
     }
 
@@ -249,19 +263,34 @@ final class BackupModel {
         var arguments = ["--json", action]
         if let application { arguments.append(application) }
         arguments.append("--dry-run")
+        let requested = archive
         Task {
             defer { finishOperation() }
             do {
                 try await prepare()
                 try Task.checkCancellation()
                 if token.isCancelled || terminationRequested { throw CancellationError() }
-                let (config, plan) = try await Task.detached(priority: .userInitiated) {
-                    let config = try command.runJSON(["--json", "config"], as: MackeepConfig.self)
-                    let plan = try command.runJSON(arguments, as: MackeepPlan.self)
-                    return (config, plan)
+                let config = try await Task.detached(priority: .userInitiated) {
+                    try command.runJSON(["--json", "config"], as: MackeepConfig.self)
+                }.value
+                guard !token.isCancelled else { return }
+                archiveNames = config.archives ?? []
+                archive = nil
+                if action == "restore", config.versionsEnabled == true {
+                    let selected =
+                        requested
+                        ?? (config.cloudArchives == true ? archiveNames.first : nil)
+                        ?? "current"
+                    archive = selected
+                    arguments.append("--archive=" + selected)
+                    try await command.prepareArchive(selected)
+                }
+                guard !token.isCancelled else { return }
+                let result = try await Task.detached(priority: .userInitiated) {
+                    try command.runJSON(arguments, as: MackeepPlan.self)
                 }.value
                 if !token.isCancelled {
-                    self.plan = plan
+                    self.plan = result
                     plannedCommand = action
                     plannedApplication = application
                     plannedConfig = config
@@ -295,5 +324,22 @@ final class BackupModel {
     func present(_ error: Error) {
         presentedError = AppError(
             title: L10n.string("error.backup.title"), message: error.localizedDescription)
+    }
+}
+
+extension BackupModel {
+    func restoreTotals(for rows: [MackeepAction]) -> RestoreTotals? {
+        guard let summary = plan?.summary else { return nil }
+        if let totals = summary.restoreTotals { return totals }
+        guard summary.truncated != true else { return nil }
+        return rows.reduce(into: RestoreTotals()) { totals, row in
+            switch row.action {
+            case "copy":
+                if willOverwrite(row) { totals.replace += 1 } else { totals.new += 1 }
+            case "remove_local": totals.remove += 1
+            case "skip_missing", "skip_excluded": totals.skip += 1
+            default: break
+            }
+        }
     }
 }

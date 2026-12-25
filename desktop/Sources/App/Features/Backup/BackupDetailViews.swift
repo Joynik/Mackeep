@@ -16,29 +16,13 @@ struct PlanTableView: View {
                     .font(.callout.monospaced())
             }
             TableColumn(L10n.string("backup.table.action")) { action in
-                let replaces = willOverwrite(action)
-                Label {
-                    if replaces {
-                        Text(
-                            isPreview
-                                ? L10n.string("backup.restore.replace")
-                                : L10n.string("backup.action.overwritten"))
-                    } else if action.willRemove == true {
-                        Text(
-                            isPreview
-                                ? L10n.string("backup.action.removeStale")
-                                : L10n.string("backup.action.removedStale"))
-                    } else {
-                        Text(actionTitle(action.action))
-                    }
-                } icon: {
-                    Image(
-                        systemName: replaces ? "exclamationmark.triangle" : icon(for: action.action)
-                    )
-                    .foregroundStyle(replaces ? .orange : color(for: action.action))
-                }
-                .font(.callout)
+                let status = ActionPresentation(
+                    action, preview: isPreview, restore: showsDestination,
+                    overwrite: willOverwrite(action), theme: theme)
+                Label(status.title, systemImage: status.symbol).font(.callout)
+                    .foregroundStyle(status.color).help(status.title)
             }
+            .width(min: 150, ideal: 190)
             TableColumn(L10n.string("backup.table.file")) { action in
                 let path = showsDestination ? action.dst : action.src
                 Text(verbatim: path)
@@ -57,40 +41,56 @@ struct PlanTableView: View {
                 .font(.caption)
                 .foregroundStyle(theme.muted)
             }
-        }.scrollContentBackground(.hidden).background(theme.panel)
+        }.tableStyle(.inset(alternatesRowBackgrounds: false)).scrollContentBackground(.hidden)
+            .background(theme.panel)
     }
 
-    /// Translate protocol action codes without changing the CLI contract.
-    private func actionTitle(_ action: String) -> String {
-        switch action {
-        case "copy": L10n.string(isPreview ? "backup.action.copy" : "backup.action.copied")
-        case "skip_excluded": L10n.string("backup.action.skipExcluded")
-        case "skip_missing": L10n.string("backup.action.skipMissing")
-        case "conflict": L10n.string("backup.action.conflict")
-        case "stale_in_backup": L10n.string("backup.filter.stale")
-        default: action
-        }
-    }
+}
 
-    /// The symbol of a kind of action.
-    private func icon(for action: String) -> String {
-        switch action {
-        case "copy": "checkmark.circle"
-        case "skip_excluded": "minus.circle"
-        case "skip_missing": "questionmark.circle"
-        case "conflict": "exclamationmark.triangle"
-        case "stale_in_backup": "clock.badge.exclamationmark"
-        default: "circle"
-        }
-    }
+/// The same action must carry the same warning in the preview and confirmation.
+struct ActionPresentation {
+    let title: String
+    let symbol: String
+    let color: Color
 
-    /// The color of a kind of action.
-    private func color(for action: String) -> Color {
-        switch action {
-        case "copy": .green
-        case "conflict": .orange
-        case "stale_in_backup": .yellow
-        default: .secondary
+    init(
+        _ row: MackeepAction, preview: Bool, restore: Bool, overwrite: Bool, theme: WorkspaceColors
+    ) {
+        if row.action == "remove_local" {
+            title = L10n.string("versions.removeLocal")
+            symbol = "trash.fill"
+            color = theme.destructive
+        } else if overwrite || row.action == "conflict" {
+            title = L10n.string(preview ? "backup.restore.replace" : "backup.action.overwritten")
+            symbol = "exclamationmark.triangle"
+            color = theme.warning
+        } else if row.willRemove == true || row.action == "stale_in_backup" {
+            title =
+                row.willRemove == true
+                ? L10n.string(preview ? "backup.action.removeStale" : "backup.action.removedStale")
+                : L10n.string("backup.filter.stale")
+            symbol = "clock.badge.exclamationmark"
+            color = theme.warning
+        } else if row.action == "copy" {
+            title =
+                restore && preview
+                ? L10n.string("backup.restore.new")
+                : L10n.string(preview ? "backup.action.copy" : "backup.action.copied")
+            symbol = "checkmark.circle"
+            color = theme.success
+        } else {
+            switch row.action {
+            case "skip_missing":
+                title = L10n.string("backup.action.skipMissing")
+                symbol = "questionmark.circle"
+            case "skip_excluded":
+                title = L10n.string("backup.action.skipExcluded")
+                symbol = "minus.circle"
+            default:
+                title = row.action
+                symbol = "circle"
+            }
+            color = theme.muted
         }
     }
 }
@@ -114,27 +114,16 @@ struct RestoreConfirmationView: View {
                 }
             }
 
+            ArchivePicker(
+                names: model.archiveNames,
+                selection: Binding(
+                    get: { model.archive ?? "current" },
+                    set: { model.dryRunRestore(archive: $0) }
+                )
+            ).disabled(model.isRunning)
             if model.plannedCommand == "restore", let plan = model.plan {
                 let actions = model.reportActions
-                let copies = actions.filter { $0.action == "copy" }
-                let replacements = copies.count(where: model.willOverwrite)
-                Text(
-                    L10n.string(
-                        "backup.restore.counts", copies.count - replacements, replacements,
-                        actions.count - copies.count)
-                )
-                .font(.callout)
-                if replacements > 0 || (plan.summary.actions["conflict"] ?? 0) > 0 {
-                    Label(
-                        L10n.string("backup.restore.warning"),
-                        systemImage: "exclamationmark.triangle"
-                    )
-                    .foregroundStyle(.orange)
-                }
-                if plan.summary.truncated == true {
-                    Text(L10n.string("backup.plan.truncated")).foregroundStyle(theme.muted)
-                }
-                Text(L10n.string("backup.restore.destination")).font(.headline)
+                summary(plan.summary, actions: actions)
                 restorePlan(actions)
             } else if model.isRunning {
                 ProgressView()
@@ -145,6 +134,11 @@ struct RestoreConfirmationView: View {
             }
 
             HStack {
+                if let archive = model.archive {
+                    Text(archive == "current" ? L10n.string("versions.current") : archive)
+                        .font(.caption.monospaced()).foregroundStyle(theme.muted)
+                        .lineLimit(1).truncationMode(.middle).textSelection(.enabled).help(archive)
+                }
                 Spacer()
                 Button(L10n.string("backup.restore.cancel"), role: .cancel) {
                     dismiss()
@@ -152,6 +146,7 @@ struct RestoreConfirmationView: View {
                 Button(L10n.string("backup.restore.confirm")) {
                     model.restore()
                 }
+                .buttonStyle(WorkspaceButton(primary: true))
                 .keyboardShortcut(.defaultAction)
                 .accessibilityIdentifier("backup.restore.confirm")
                 .disabled(model.isRunning || !canRestore)
@@ -160,7 +155,7 @@ struct RestoreConfirmationView: View {
         .appError($model.presentedError)
         .onChange(of: model.isPreview) { _, preview in if !preview { dismiss() } }
         .onDisappear { if model.isPreview { model.cancel() } }
-        .padding(20)
+        .padding(AppControl.formInset)
         .frame(width: 720, height: 560)
         .workspaceCanvas()
         .onAppear {
@@ -175,162 +170,80 @@ struct RestoreConfirmationView: View {
         return (summary.actions["copy"] ?? 0) > 0 || (summary.actions["conflict"] ?? 0) > 0
     }
 
+    @ViewBuilder
+    private func summary(_ summary: MackeepSummary, actions: [MackeepAction]) -> some View {
+        let totals = model.restoreTotals(for: actions)
+        let removed = totals?.remove ?? summary.actions["remove_local"] ?? 0
+        VStack(alignment: .leading, spacing: AppControl.itemSpacing) {
+            if let totals {
+                Text(L10n.string("backup.restore.counts", totals.new, totals.replace, totals.skip))
+                    .monospacedDigit()
+            } else {
+                Label(L10n.string("backup.restore.incomplete"), systemImage: "info.circle")
+                    .foregroundStyle(theme.warning)
+            }
+            if removed > 0 {
+                Label(
+                    L10n.string("versions.removeLocal") + " · " + String(removed),
+                    systemImage: "trash.fill"
+                )
+                .foregroundStyle(theme.destructive)
+            }
+            let hasReplacements =
+                (totals?.replace ?? 0) > 0 || (summary.actions["conflict"] ?? 0) > 0
+                || (totals == nil && (summary.actions["copy"] ?? 0) > 0)
+            if hasReplacements {
+                Label(
+                    L10n.string("backup.restore.warning"), systemImage: "exclamationmark.triangle"
+                )
+                .foregroundStyle(theme.warning)
+            }
+        }
+        HStack {
+            Text(L10n.string("backup.restore.destination")).font(.headline)
+            Spacer()
+            if summary.truncated == true {
+                Text(L10n.string("backup.plan.truncated")).foregroundStyle(theme.warning)
+            }
+            Text(L10n.string("backup.rows", actions.count)).monospacedDigit().foregroundStyle(
+                theme.muted)
+        }
+    }
+
     private func restorePlan(_ actions: [MackeepAction]) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(actions) { action in
-                    DisclosureGroup {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(L10n.string("backup.restore.source"))
-                                .font(.caption)
-                                .foregroundStyle(theme.muted)
-                            Text(verbatim: action.src)
-                                .font(.callout.monospaced())
-                                .textSelection(.enabled)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, 8)
-                    } label: {
-                        HStack(alignment: .top, spacing: 12) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(verbatim: action.dst)
-                                    .font(.callout.monospaced())
-                                    .textSelection(.enabled)
-                                Text(
-                                    L10n.string(
-                                        "backup.restore.row", action.app, actionTitle(action))
-                                )
-                                .font(.caption)
-                                .foregroundStyle(
-                                    model.willOverwrite(action) ? Color.orange : Color.secondary)
-                            }
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.vertical, 2)
-                    }
-                    .padding(.vertical, 8)
+                ForEach(actions.filter { $0.action == "remove_local" }) { row in
+                    destination(row).padding(.vertical, 8)
                     Divider()
                 }
-            }
-        }
-        .frame(minHeight: 260)
+                ForEach(actions.filter { $0.action != "remove_local" }) { row in
+                    DisclosureGroup {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L10n.string("backup.restore.source")).font(.caption)
+                                .foregroundStyle(theme.muted)
+                            Text(verbatim: row.src).font(.callout.monospaced()).textSelection(
+                                .enabled)
+                        }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+                    } label: {
+                        destination(row)
+                    }.padding(.vertical, 8)
+                    Divider()
+                }
+            }.padding(.horizontal, AppControl.barInset)
+        }.workspaceSurface()
     }
 
-    private func actionTitle(_ action: MackeepAction) -> String {
-        switch action.action {
-        case "copy":
-            if model.willOverwrite(action) {
-                L10n.string("backup.restore.replace")
-            } else {
-                L10n.string("backup.restore.new")
-            }
-        case "skip_missing": L10n.string("backup.action.skipMissing")
-        case "skip_excluded": L10n.string("backup.action.skipExcluded")
-        default: L10n.string("backup.filter.skipped")
-        }
-    }
-
-}
-
-/// The sheet that shows the history of the runs.
-struct HistoryView: View {
-    @Environment(\.workspaceTheme) private var theme
-    /// The model of the backup section.
-    @Bindable var model: BackupModel
-
-    /// The environment of the sheet.
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(L10n.string("backup.history.title"))
-                    .font(.title3.weight(.semibold))
-                Spacer()
-                Button(role: .destructive) {
-                    model.clearHistory()
-                } label: {
-                    Label(L10n.string("backup.history.clear"), systemImage: "trash")
-                }
-                .disabled(model.history.isEmpty)
-            }
-
-            if model.history.isEmpty {
-                Text(L10n.string("backup.history.empty"))
-                    .foregroundStyle(theme.muted)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            } else {
-                Table(model.history) {
-                    TableColumn(L10n.string("backup.history.date")) { record in
-                        Text(record.date, format: .dateTime.day().month().year().hour().minute())
-                            .monospacedDigit()
-                    }
-                    .width(min: 140, ideal: 160)
-                    TableColumn(L10n.string("backup.history.operation")) { record in
-                        Text(
-                            record.command == "backup"
-                                ? L10n.string("backup.command.backup")
-                                : record.command == "restore"
-                                    ? L10n.string("backup.command.restore") : record.command)
-                    }
-                    .width(min: 100, ideal: 120)
-                    TableColumn(L10n.string("backup.table.application")) { record in
-                        Text(record.application ?? L10n.string("backup.history.allApplications"))
-                            .lineLimit(1)
-                            .help(
-                                record.application ?? L10n.string("backup.history.allApplications"))
-                    }
-                    .width(min: 100, ideal: 140)
-                    TableColumn(L10n.string("backup.history.result")) { record in
-                        Label(
-                            L10n.string(
-                                record.succeeded
-                                    ? "backup.history.success" : "backup.history.failure"),
-                            systemImage: record.succeeded
-                                ? "checkmark.circle" : "exclamationmark.triangle"
-                        )
-                        .foregroundStyle(record.succeeded ? Color.green : Color.red)
-                        .help(record.message ?? "")
-                    }
-                    .width(min: 100, ideal: 120)
-                    TableColumn(L10n.string("backup.history.files")) { record in
-                        Text(record.files, format: .number)
-                            .monospacedDigit()
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                    }
-                    .width(70)
-                    TableColumn(L10n.string("backup.table.size")) { record in
-                        Text(
-                            ByteCountFormatter.string(
-                                fromByteCount: Int64(record.bytes), countStyle: .file)
-                        )
-                        .monospacedDigit()
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                    }
-                    .width(min: 80, ideal: 100)
-                    TableColumn(L10n.string("backup.history.details")) { record in
-                        Text(record.message ?? "—")
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                            .help(record.message ?? "")
-                    }
-                    .width(min: 120, ideal: 180)
-                }
-                .tableStyle(.inset(alternatesRowBackgrounds: false))
-                .scrollContentBackground(.hidden).workspaceSurface()
-            }
-
-            HStack {
-                Spacer()
-                Button(L10n.string("backup.restore.cancel"), role: .cancel) {
-                    dismiss()
-                }
-            }
-        }
-        .appError($model.presentedError)
-        .padding(20)
-        .frame(width: 1000, height: 480)
-        .workspaceCanvas()
-        .onAppear { model.loadHistory() }
+    private func destination(_ row: MackeepAction) -> some View {
+        let status = ActionPresentation(
+            row, preview: true, restore: true, overwrite: model.willOverwrite(row), theme: theme)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: row.dst).font(.callout.monospaced()).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+            Label(
+                L10n.string("backup.restore.row", row.app, status.title), systemImage: status.symbol
+            )
+            .font(.callout).foregroundStyle(status.color)
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }

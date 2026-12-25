@@ -31,7 +31,9 @@ struct ApplicationSearchView: View {
             Divider()
 
             if model.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Spacer()
+                Label(L10n.string("editor.search.prompt"), systemImage: "magnifyingglass")
+                    .font(.callout).foregroundStyle(theme.muted)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.isSearching && model.results.isEmpty {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -73,7 +75,7 @@ struct ApplicationSearchView: View {
                 .keyboardShortcut(.cancelAction)
             }
         }
-        .padding(20)
+        .padding(AppControl.formInset)
         .frame(width: 710, height: 480)
         .workspaceCanvas()
         // The controls of the window have the same height, so they line up.
@@ -137,7 +139,7 @@ struct ApplicationSearchView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.orange)
+                .foregroundStyle(theme.warning)
                 .help(L10n.string("editor.search.exclude"))
             }
         }

@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The sheet that creates an application.
 struct ApplicationCreatorView: View {
+    @Environment(\.workspaceTheme) private var theme
     /// The model of the creation.
     @Bindable var model: ApplicationCreatorModel
 
@@ -26,21 +27,17 @@ struct ApplicationCreatorView: View {
             )
             .font(.title3.weight(.semibold))
 
-            VStack(spacing: 12) {
-                LeadingTextField(
-                    text: $model.displayName,
-                    placeholder: L10n.string("editor.create.name.placeholder")
-                )
-                .appFieldStyle()
-                .accessibilityLabel(L10n.string("editor.create.name.placeholder"))
-                .accessibilityIdentifier("editor.create.name")
-                LeadingTextField(
-                    text: $model.name,
-                    placeholder: L10n.string("editor.create.identifier.placeholder")
-                )
-                .appFieldStyle()
-                .accessibilityLabel(L10n.string("editor.create.identifier.placeholder"))
-                .accessibilityIdentifier("editor.create.identifier")
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.string("editor.create.name.placeholder"))
+                LeadingTextField(text: $model.displayName)
+                    .appFieldStyle()
+                    .accessibilityLabel(L10n.string("editor.create.name.placeholder"))
+                    .accessibilityIdentifier("editor.create.name")
+                Text(L10n.string("editor.create.identifier.placeholder")).padding(.top, 6)
+                LeadingTextField(text: $model.name)
+                    .appFieldStyle()
+                    .accessibilityLabel(L10n.string("editor.create.identifier.placeholder"))
+                    .accessibilityIdentifier("editor.create.identifier")
             }.padding(16).workspaceSurface()
 
             if !model.issues.isEmpty {
@@ -51,7 +48,8 @@ struct ApplicationCreatorView: View {
                             systemImage: "exclamationmark.triangle"
                         )
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(
+                            issue.severity == .error ? theme.destructive : theme.warning)
                     }
                 }
             }
@@ -70,7 +68,7 @@ struct ApplicationCreatorView: View {
                 .accessibilityIdentifier("editor.create.confirm")
             }
         }
-        .padding(20)
+        .padding(AppControl.formInset)
         .frame(width: 460)
         .workspaceCanvas()
         // The controls of the window have the same height, so they line up.
