@@ -1225,7 +1225,7 @@
     "zoxide.cfg": "zoxide",
     "zsh.cfg": "Zsh"
   },
-  "revision": "bae4d4c4d1d3ed172b5f8e9a7a14d643c238c00a",
+  "revision": "f088decdbc916c67cf8a5de0d1ee4d8d74b8ee5e",
   "schema_version": 4,
   "version": 1
 }
