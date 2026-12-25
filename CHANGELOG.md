@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+## 0.32.0 — 2026-12-25
+
+### Added
+
+- Application and project editors now ask for confirmation when you choose Save and Close. Save and
+  Command-S keep both editors open.
+- Optional full version archives with configurable retention. Cloud storage receives one dated
+  archive per backup while the newest unpacked copy stays on the Mac.
+- Explicit approval for large backup deletions, a local removal preview for restore, and portable
+  project definitions with root selection on a new Mac.
+
+### Changed
+
+- Align fields, switches, action bars and list footers across desktop windows. Improve contrast in
+  all nine palettes and adapt history to narrow windows.
+- Load the application catalog only when needed. Share validated ownership data between successful
+  operations, reuse directory traversal rules and spill large pending event batches to disk.
+- Release inactive saved editors and decode CLI responses without serializing JSON twice.
+
+### Fixed
+
+- Show complete restore counts for truncated plans, separate local deletions from backup cleanup,
+  and distinguish archives saved within the same second.
+- Protect live link targets, recovery workspaces, local exclusions and SQLite journals. Reject
+  invalid backup rules and report declined link operations with explicit negative confirmation.
+- Preserve template rule order on transfer. Keep library selection consistent if removal fails.
+
 ## 0.31.5 — 2026-12-22
 
 ### Fixed

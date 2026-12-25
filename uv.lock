@@ -140,7 +140,7 @@ wheels = [
 
 [[package]]
 name = "mackeep-cli"
-version = "0.31.5"
+version = "0.32.0"
 source = { editable = "." }
 dependencies = [
     { name = "docopt-ng" },
