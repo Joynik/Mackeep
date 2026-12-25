@@ -22,6 +22,11 @@ flowchart TD
 | Location | Responsibility |
 | --- | --- |
 | `src/mackeep_cli/main.py` | Argument parsing, selection, preflight, dispatch, text/JSON reporting, exit status |
+| `src/mackeep_cli/reporting.py` | JSON event streaming, bounded previews and restore digests |
+| `src/mackeep_cli/archives.py` | CLI archive selection and project catalog recovery |
+| `src/mackeep/events.py` | Pending transaction events with a 1 MiB memory threshold |
+| `src/mackeep/removals.py` | Removal inventory and approval before application commits |
+| `src/mackeep/versions.py` | Snapshot paths, archive publication, retention and safe extraction |
 | `src/mackeep/config.py` | Main-config discovery, initialization, storage, selection, security policy |
 | `src/mackeep/mackeep.py` | Configuration state, storage environment checks, and application selection |
 | `src/mackeep/appsdb.py` | Built-in/custom definitions and loading diagnostics |
@@ -50,8 +55,8 @@ The runtime dependency is `docopt-ng`; the rest of the Python core uses the stan
 
 1. Parse arguments. Migration uses its own path and does not require a working new storage
    configuration.
-2. Load the main config and catalog. Dry-run uses read-only config initialization. Custom
-   definitions override built-in files by filename.
+2. Load the main config. Load the application catalog on demand. Dry-run uses read-only config
+   initialization. Custom definitions override built-in files by filename.
 3. Resolve the selected apps. The CLI reuses its loaded catalog; a named app overrides
    selection/ignore lists. Legacy full-link restoration reloads the config/catalog after restoring
    Mackeep's own configuration.
@@ -61,6 +66,14 @@ The runtime dependency is `docopt-ng`; the rest of the Python core uses the stan
    apps continue. Any failed application makes the final exit status nonzero.
 
 See [configuration and operation behavior](README.md) for user-facing rules.
+
+## Version storage
+
+The CLI holds the storage lock across preparation and execution. Local backups archive the previous
+indexed tree before mutations. Provider backups update a private working tree, compress locally and
+publish a single file by renaming it in the sync directory. Rotation follows successful execution.
+Restore validates archive paths and gzip integrity in a staged cache, creates symbolic links last
+and reuses the regular restore engine. Desktop pins the selected filename through confirmation.
 
 ## Replacement transactions
 

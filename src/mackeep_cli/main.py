@@ -5,6 +5,9 @@ Keep your application settings in sync.
 Copyright (C) 2013-2025 Laurent Raufaste <http://glop.org/>
 
 Usage:
+  mackeep-cli [options] versions list
+  mackeep-cli [options] versions prepare <archive>
+  mackeep-cli [options] projects recover [--project-data=<json>]
   mackeep-cli [options] projects list [--catalog]
   mackeep-cli [options] projects templates list
   mackeep-cli [options] projects templates save --project-data=<json>
@@ -39,6 +42,8 @@ Options:
   --json                    Output machine-readable JSON.
   --project-data=<json>      Project or template definition.
   --catalog                  Include templates and effective paths.
+  --archive=<name>           Restore a prepared version by filename, latest or current.
+  --allow-removal=<token>    Confirm the exact large deletion set reported by backup.
   --transfer                 Keep template rules in linked projects.
   --drop                     Remove inherited rules from linked projects.
   --detail=<level>          Detail level of the dry-run: entries or files.
@@ -90,12 +95,10 @@ See https://github.com/Joynik/mackeep/tree/master/doc for more information.
 
 # Mackeep is a fork of Mackup, written by Laurent Raufaste.
 
-import hashlib
 import json
 import os
 import re
 import signal
-import stat
 import sys
 import traceback
 from contextlib import redirect_stdout
@@ -105,7 +108,7 @@ from typing import Any, TextIO
 
 from docopt import docopt
 
-from mackeep import jsonapi, library, utils
+from mackeep import jsonapi, library, utils, versions
 from mackeep.application import ApplicationProfile, Reporter
 from mackeep.appsdb import ApplicationsDatabase
 from mackeep.backupstate import BackupState
@@ -122,14 +125,16 @@ from mackeep.migrate import plan as migration_plan
 from mackeep.migrate import run as run_migration
 from mackeep.paths import validate_pair
 from mackeep.projects import PREFIX, ProjectProfile, ProjectStore
+from mackeep.removals import MassRemoval, check_removals
+from mackeep.versions import Versions
+from mackeep_cli.archives import version_command
 from mackeep_cli.history import OperationHistory
+from mackeep_cli.reporting import DEFAULT_MAX_ACTIONS, _JsonReporter
 from mackeep_cli.summary import BackupSummary, SummaryOutput, report_problem
 
 # The ANSI escape codes used to color the error messages
 ANSI_CODES = re.compile(r"\033\[[0-9;]*m")
 
-# The default maximum number of actions of the JSON dry-run
-DEFAULT_MAX_ACTIONS: int = 5000
 CANCELLED_EXIT_CODE = 130
 
 # SIGUSR1 requests a stop between application transactions, never inside one.
@@ -168,7 +173,7 @@ class _Context:
 
     config_file: str | None
     mckp: Mackeep
-    app_db: ApplicationsDatabase
+    database: ApplicationsDatabase | None
     dry_run: bool
     verbose: bool
     reporter: Reporter | None = None
@@ -179,6 +184,18 @@ class _Context:
     full_backup: bool = False
     restore_state: BackupState | None = None
     backup_settings: dict[Path, bytes | None] = field(default_factory=dict)
+    versions: Versions | None = None
+    removal_token: str | None = None
+    prepared: list[tuple[str, ApplicationProfile]] | None = None
+
+    @property
+    def app_db(self) -> ApplicationsDatabase:
+        """Read application definitions only for commands that need them."""
+        if self.database is None:
+            self.database = ApplicationsDatabase(
+                allow_external_paths=self.mckp.config.allow_external_paths
+            )
+        return self.database
 
 
 def _print_app_header(app_name: str, verbose: bool) -> None:
@@ -205,8 +222,8 @@ def _make_profile(
             if ctx.observer:
                 ctx.observer(action, {**payload, "app": project["name"]})
 
-        profile.reporter = report if ctx.reporter else None
-        profile.observer = observe if ctx.observer else None
+        profile.reporter = report
+        profile.observer = observe
         profile.detail = ctx.detail
         profile.replace_backup = ctx.replace_backup
         return profile
@@ -298,11 +315,11 @@ def _preflight(
             "Storage is not configured. Choose a storage engine and path first.",
         )
     projects = {}
+    store = ProjectStore(ctx.mckp.config.config_path)
+    namespace = os.path.join(ctx.mckp.mackeep_folder, "Project")
+    reserved = os.path.lexists(namespace) or store.path.exists()
     if any(name.startswith(PREFIX) for name in app_names):
-        projects = {
-            PREFIX + project["id"]: project
-            for project in ProjectStore(ctx.mckp.config.config_path).load()
-        }
+        projects = {PREFIX + project["id"]: project for project in store.load()}
     profiles = [(name, _make_profile(ctx, name, projects.get(name))) for name in sorted(app_names)]
     for name, profile in profiles:
         if action == "copy_files_from_mackeep_folder":
@@ -312,17 +329,16 @@ def _preflight(
             if ctx.dry_run and isinstance(ctx.reporter, _JsonReporter):
                 profile.track_restore = ctx.reporter.track_restore
         problem = None if name.startswith(PREFIX) else ctx.app_db.get_error(name)
-        if problem and name in ctx.app_db.unsafe_paths:
+        if problem and (name in ctx.app_db.unsafe_paths or name in ctx.app_db.broken):
             raise ConfigError(problem)
         profile.preflight(action)
-        if not isinstance(profile, ProjectProfile):
-            namespace = os.path.join(ctx.mckp.mackeep_folder, "Project")
-            if (
-                os.path.lexists(namespace)
-                or ProjectStore(ctx.mckp.config.config_path).path.exists()
-            ):
-                for entry in profile.files:
-                    _, backup = profile.get_filepaths(entry)
+        check_namespace = reserved and not isinstance(profile, ProjectProfile)
+        if ctx.versions or check_namespace:
+            for entry in profile.files:
+                local, backup = profile.get_filepaths(entry)
+                if ctx.versions:
+                    ctx.versions.validate_entry(local, backup, ctx.mckp.mackeep_folder)
+                if check_namespace:
                     validate_pair(backup, namespace)
     return profiles
 
@@ -394,9 +410,36 @@ def _perform_action(
     label: str = "",
 ) -> None:
     """Run an ApplicationProfile method over each app, in sorted order."""
-    profiles = _preflight(ctx, app_names, action)
+    profiles = getattr(ctx, "prepared", None)
+    if profiles is None:
+        profiles = _preflight(ctx, app_names, action)
+    else:
+        ctx.prepared = None
+        for _, profile in profiles:
+            if not isinstance(profile, ProjectProfile):
+                profile.observer = ctx.observer
+                profile.reporter = ctx.reporter
+            if (
+                action == "copy_files_from_mackeep_folder"
+                and ctx.dry_run
+                and isinstance(ctx.reporter, _JsonReporter)
+            ):
+                profile.track_restore = ctx.reporter.track_restore
+    state = None
     if action == "copy_files_to_mackeep_folder":
+        if ctx.versions and not ctx.dry_run:
+            ctx.versions.seed_current()
         state = BackupState(ctx.mckp.mackeep_folder)
+        if not ctx.dry_run:
+            check_removals(
+                state,
+                profiles,
+                full=ctx.full_backup,
+                preserve_projects=ctx.full_backup and not ctx.mckp.config.projects_enabled,
+                approval=ctx.removal_token,
+            )
+            if ctx.versions and not ctx.versions.cloud and os.path.isfile(state.path):
+                ctx.versions.publish()
         if not state.owners:
             baseline = _ownership_baseline(ctx, app_names)
             for _, profile in profiles:
@@ -409,6 +452,8 @@ def _perform_action(
         _print_app_header(display_name, ctx.verbose)
         if ctx.reporter is not None:
             ctx.reporter("start", {"app": display_name, "action": label or action})
+        if state and not ctx.dry_run:
+            app.backup_state = state
         try:
             getattr(app, action)()
         except (OSError, ConfigError, ValueError) as exc:
@@ -418,6 +463,8 @@ def _perform_action(
                 ctx.reporter("error", {"app": display_name, "message": str(exc)})
         if ctx.reporter is not None:
             ctx.reporter("done", {"app": display_name, "action": label or action})
+        if state and app.failed:
+            state = BackupState(ctx.mckp.mackeep_folder)
         failed = failed or app.failed
     if _cancel_requested:
         sys.exit(CANCELLED_EXIT_CODE)
@@ -487,7 +534,17 @@ def _finish_backup(
         if not isinstance(ctx.reporter, BackupSummary):
             report_problem(message)
     if problems:
-        sys.exit("Backup incomplete: settings need attention; previous backups retained.")
+        sys.exit("Backup incomplete: settings need attention; global cleanup skipped.")
+    if not ctx.dry_run and not failed:
+        root = Path(ctx.mckp.mackeep_folder)
+        if ctx.full_backup or any(name.startswith(PREFIX) for name in app_names):
+            save_portable = ctx.mckp.config.projects_enabled and project_store.path.is_file()
+            if save_portable:
+                versions.save_catalog(root, project_store)
+        if ctx.versions:
+            if ctx.versions.cloud:
+                ctx.versions.publish()
+            ctx.versions.prune()
     return failed
 
 
@@ -551,7 +608,7 @@ def _cmd_backup(args: dict[str, Any], ctx: _Context) -> None:
     # folder or prompting first.
     ctx.full_backup = not args["<application>"]
     app_names = _resolve_apps(args["<application>"], ctx, include_projects=True)
-    _preflight(ctx, app_names, "copy_files_to_mackeep_folder")
+    ctx.prepared = _preflight(ctx, app_names, "copy_files_to_mackeep_folder")
     if ctx.dry_run:
         # A dry-run does not create anything.
         ctx.mckp.check_for_usable_environment()
@@ -578,7 +635,7 @@ def _cmd_backup(args: dict[str, Any], ctx: _Context) -> None:
 
 def _cmd_restore(args: dict[str, Any], ctx: _Context) -> None:
     app_names = _resolve_apps(args["<application>"], ctx, include_projects=True)
-    _preflight(ctx, app_names, "copy_files_from_mackeep_folder")
+    ctx.prepared = _preflight(ctx, app_names, "copy_files_from_mackeep_folder")
     if ctx.dry_run:
         # A dry-run does not need the backup folder to exist, the missing
         # files are reported as such.
@@ -592,7 +649,7 @@ def _cmd_restore(args: dict[str, Any], ctx: _Context) -> None:
 
 def _cmd_link_install(args: dict[str, Any], ctx: _Context) -> None:
     app_names = _resolve_apps(args["<application>"], ctx)
-    _preflight(ctx, app_names, "link_install")
+    ctx.prepared = _preflight(ctx, app_names, "link_install")
     # Check the env where the command is being run
     if ctx.dry_run:
         ctx.mckp.check_for_usable_environment()
@@ -666,8 +723,8 @@ def _cmd_link(args: dict[str, Any], ctx: _Context) -> None:
 
     # Initialize again the apps db, as the Mackeep config might have
     # changed it
-    ctx.mckp = Mackeep(ctx.config_file)
-    ctx.app_db = ApplicationsDatabase(
+    ctx.mckp = Mackeep(ctx.config_file, read_only=ctx.dry_run)
+    ctx.database = ApplicationsDatabase(
         allow_external_paths=ctx.mckp.config.allow_external_paths,
     )
 
@@ -681,149 +738,6 @@ def _cmd_link(args: dict[str, Any], ctx: _Context) -> None:
             _run_action(ctx, app_names, "link")
     else:
         _run_action(ctx, app_names, "link")
-
-
-class _JsonReporter:
-    """Collect or stream the operations of a command as JSON events."""
-
-    def __init__(
-        self,
-        stream: TextIO,
-        collect: bool = False,
-        max_actions: int = DEFAULT_MAX_ACTIONS,
-    ) -> None:
-        """
-        Create a _JsonReporter instance.
-
-        Args:
-            stream (TextIO): The stream the JSON is written to.
-            collect (bool): Whether the operations are collected instead of
-                            being streamed. Used by the dry-run mode, that
-                            answers with a single JSON document.
-        """
-        self.stream: TextIO = stream
-        self.collect: bool = collect
-        self.actions: list[dict[str, Any]] = []
-        self.files: int = 0
-        self.bytes: int = 0
-        self.skipped: int = 0
-        self.max_actions = max_actions
-        self.counts: dict[str, int] = {}
-        self.total_actions = 0
-        self.total_bytes = 0
-        self.total_files = 0
-        self._last_copy: tuple[Any, Any, Any] | None = None
-        self._stale_paths: set[str] = set()
-        self._action_digest = hashlib.sha256()
-        self._tracked_restore = False
-
-    def track_restore(self, path: str, relative: str, profile: ApplicationProfile) -> None:
-        """Include nested source and destination changes in the confirmation token."""
-        self._tracked_restore = True
-        pending = [(path, relative)]
-        while pending:
-            current, entry = pending.pop()
-            try:
-                info = os.lstat(current)
-            except FileNotFoundError:
-                self._action_digest.update(json.dumps([current, None]).encode("ascii"))
-                continue
-            directory = stat.S_ISDIR(info.st_mode)
-            if profile.is_excluded(entry, directory):
-                continue
-            metadata = [
-                current,
-                info.st_dev,
-                info.st_ino,
-                info.st_mode,
-                info.st_size,
-                info.st_mtime_ns,
-                info.st_ctime_ns,
-            ]
-            self._action_digest.update(json.dumps(metadata).encode("ascii"))
-            if directory:
-                pending.extend(
-                    (os.path.join(current, name), os.path.join(entry, name))
-                    for name in sorted(os.listdir(current), reverse=True)
-                )
-
-    def summary(self, app_names: set[str]) -> dict[str, Any]:
-        """Return complete totals while retaining only a bounded action list."""
-        result: dict[str, Any] = {
-            "apps": sorted(app_names),
-            "actions": dict(self.counts),
-            "total_actions": self.total_actions,
-            "total_bytes": self.total_bytes,
-            "files": self.total_files,
-        }
-        if self._tracked_restore:
-            result["action_digest"] = self._action_digest.hexdigest()
-        if self.total_actions > self.max_actions:
-            result.update(
-                truncated=True,
-                limit=self.max_actions,
-                action_digest=self._action_digest.hexdigest(),
-            )
-        return result
-
-    def __call__(self, action: str, payload: dict[str, Any]) -> None:
-        """
-        Report an operation.
-
-        Args:
-            action (str): The action, e.g. "copy" or "skip_excluded".
-            payload (dict): The details of the operation.
-        """
-        if self.collect:
-            if action == "stale_in_backup":
-                path = str(payload.get("dst", ""))
-                if path in self._stale_paths:
-                    return
-                self._stale_paths.add(path)
-            if action not in {"start", "done"}:
-                self.total_actions += 1
-                self.counts[action] = self.counts.get(action, 0) + 1
-                key = (payload.get("app"), payload.get("src"), payload.get("dst"))
-                if action != "conflict" or key != self._last_copy:
-                    self.total_bytes += int(payload.get("size_bytes") or 0)
-                if action == "copy":
-                    self.total_files += 1
-                self._last_copy = key if action == "copy" else None
-                if len(self.actions) < self.max_actions:
-                    self.actions.append(payload)
-                self._action_digest.update(
-                    (json.dumps(payload, sort_keys=True) + "\n").encode("ascii")
-                )
-            return
-
-        event: str = "file"
-        if action == "start":
-            # The counters of the "done" event are the ones of the
-            # application, not the ones of the whole run.
-            self.files = 0
-            self.bytes = 0
-            self.skipped = 0
-            event = "start"
-        elif action == "done":
-            event = "done"
-        elif action == "error":
-            event = "error"
-        elif action == "copy":
-            self.files += 1
-            self.bytes += int(payload.get("size_bytes") or 0)
-        elif action.startswith("skip") or action == "conflict":
-            self.skipped += 1
-
-        details: dict[str, Any] = dict(payload)
-        if action == "done":
-            details["files"] = self.files
-            details["bytes"] = self.bytes
-            details["skipped"] = self.skipped
-
-        jsonapi.emit(
-            {"schema_version": jsonapi.SCHEMA_VERSION, "event": event, **details},
-            self.stream,
-        )
 
 
 def _app_json(app_db: ApplicationsDatabase, app_name: str) -> dict[str, Any]:
@@ -896,12 +810,16 @@ def _config_json(ctx: _Context) -> dict[str, Any]:
         dict
     """
     config = ctx.mckp.config
-    resolved_backup = config.fullpath
+    resolved_backup = ctx.mckp.mackeep_folder
 
     return {
         "schema_version": jsonapi.SCHEMA_VERSION,
         "version": VERSION,
         "projects_enabled": config.projects_enabled,
+        "versions_enabled": bool(ctx.versions),
+        "archives": ctx.versions.archives() if ctx.versions else [],
+        "archive_directory": str(ctx.versions.directory) if ctx.versions else None,
+        "cloud_archives": bool(ctx.versions and ctx.versions.cloud),
         "config_file": config.config_path,
         "projects_file": str(ProjectStore(config.config_path).path),
         "custom_apps_dir": ApplicationsDatabase.get_custom_apps_dir(),
@@ -960,7 +878,10 @@ def _cmd_config(ctx: _Context) -> None:
     print(f"Storage engine: {config.engine}")
     print(f"Storage path: {config.path}")
     print(f"Storage directory: {config.directory}")
-    print(f"Backup directory: {config.fullpath}")
+    print(f"Backup directory: {ctx.mckp.mackeep_folder}")
+    if ctx.versions:
+        print(f"Archive directory: {ctx.versions.directory}")
+        print(f"Archives to keep: {ctx.versions.keep}")
     sync: list[str] = sorted(config.apps_to_sync)
     ignore: list[str] = sorted(config.apps_to_ignore)
     sync_label = ", ".join(sync) if sync else ("none" if config.apps_to_sync_is_explicit else "all")
@@ -1026,7 +947,7 @@ def _cmd_json(args: dict[str, Any], ctx: _Context, stream: TextIO) -> None:
         label: str = "backup" if args["backup"] else "restore"
 
         app_names = _resolve_apps(args["<application>"], ctx, include_projects=True)
-        _preflight(ctx, app_names, action)
+        ctx.prepared = _preflight(ctx, app_names, action)
         if ctx.dry_run:
             # A dry-run does not create anything and does not need the
             # backup folder to exist.
@@ -1040,7 +961,9 @@ def _cmd_json(args: dict[str, Any], ctx: _Context, stream: TextIO) -> None:
         else:
             ctx.mckp.check_for_usable_restore_env()
 
-        reporter: _JsonReporter = _JsonReporter(stream, ctx.dry_run, ctx.max_actions)
+        reporter: _JsonReporter = _JsonReporter(
+            stream, ctx.dry_run, ctx.max_actions, restoring=bool(args["restore"])
+        )
         ctx.reporter = reporter
         _run_action(ctx, app_names, action, label)
 
@@ -1111,7 +1034,7 @@ def _cmd_projects(args: dict[str, Any], ctx: _Context, stream: TextIO | None) ->
     if identifier and not selected:
         raise ConfigError(f"Unknown project: {identifier}")
     action = "copy_files_to_mackeep_folder" if args["backup"] else "copy_files_from_mackeep_folder"
-    _preflight(ctx, selected, action)
+    ctx.prepared = _preflight(ctx, selected, action)
     if ctx.dry_run:
         ctx.mckp.check_for_usable_environment()
     elif args["backup"]:
@@ -1119,7 +1042,9 @@ def _cmd_projects(args: dict[str, Any], ctx: _Context, stream: TextIO | None) ->
     else:
         ctx.mckp.check_for_usable_restore_env()
     if stream is not None:
-        reporter = _JsonReporter(stream, ctx.dry_run, ctx.max_actions)
+        reporter = _JsonReporter(
+            stream, ctx.dry_run, ctx.max_actions, restoring=bool(args["restore"])
+        )
         ctx.reporter = reporter
         _run_action(ctx, selected, action, "backup" if args["backup"] else "restore")
         if ctx.dry_run:
@@ -1188,7 +1113,16 @@ def main() -> None:
         _handle_exit(e, json_mode, stdout)
     except ConfigError as e:
         if json_mode:
-            jsonapi.emit_error(e.code, str(e), stdout)
+            if isinstance(e, MassRemoval):
+                jsonapi.emit(
+                    {
+                        "schema_version": jsonapi.SCHEMA_VERSION,
+                        "error": {"code": e.code, "message": str(e), **e.details},
+                    },
+                    stdout,
+                )
+            else:
+                jsonapi.emit_error(e.code, str(e), stdout)
             sys.exit(1)
         sys.exit(str(e))
     except Exception as exc:
@@ -1342,9 +1276,8 @@ def _run(args: dict[str, Any], json_mode: bool, stdout: TextIO) -> None:
     ctx = _Context(
         config_file=config_file,
         mckp=mckp,
-        app_db=ApplicationsDatabase(
-            allow_external_paths=mckp.config.allow_external_paths,
-        ),
+        database=None,
+        removal_token=args.get("--allow-removal"),
         dry_run=args["--dry-run"],
         verbose=args["--verbose"],
         detail=_detail_level(args.get("--detail")),
@@ -1353,6 +1286,8 @@ def _run(args: dict[str, Any], json_mode: bool, stdout: TextIO) -> None:
         backup_settings=backup_settings,
     )
 
+    if args["backup"] and mckp.config.errors:
+        raise ConfigError("; ".join(mckp.config.errors))
     if args["--force"]:
         utils.FORCE_YES = True
     if args["--force-no"] or json_mode:
@@ -1366,13 +1301,41 @@ def _run(args: dict[str, Any], json_mode: bool, stdout: TextIO) -> None:
 
     if args["config"]:
         _ = mckp.config.path
-    _print_warnings(ctx)
-
-    if not ctx.dry_run and (args["backup"] or args["restore"] or args["link"]) and mckp.config.path:
+    if not (args["config"] or args["projects"] or args["versions"]):
+        _print_warnings(ctx)
+    if args["--archive"] and not (args["restore"] or args["recover"]):
+        raise ConfigError("--archive requires restore or projects recover")
+    if mckp.config.archive_count and mckp.config.path:
+        ctx.versions = versions.Versions(mckp.config)
+        mckp.snapshot = str(ctx.versions.current)
+        if args["link"] and ctx.versions.cloud:
+            raise ConfigError("Link mode is unavailable with cloud archives")
+    if (
+        not ctx.dry_run
+        and (
+            args["backup"] or args["restore"] or args["link"] or args["prepare"] or args["recover"]
+        )
+        and mckp.config.path
+    ):
         with storage_lock(mckp.mackeep_folder):
-            _dispatch(args, ctx, json_mode, stdout)
+            _dispatch_version(ctx, args, json_mode, stdout)
     else:
-        _dispatch(args, ctx, json_mode, stdout)
+        _dispatch_version(ctx, args, json_mode, stdout)
+
+
+def _dispatch_version(ctx: _Context, args: dict[str, Any], json_mode: bool, stdout: TextIO) -> None:
+    """Hold the same local storage lock across selection, preparation and restore."""
+    needs_version = (
+        args["versions"]
+        or args["recover"]
+        or args["--archive"]
+        or (args["restore"] and ctx.versions and ctx.versions.cloud)
+    )
+    if needs_version and version_command(ctx, args, stdout if json_mode else None):
+        return
+    _dispatch(args, ctx, json_mode, stdout)
+    if ctx.versions and args["restore"] and not ctx.dry_run:
+        ctx.versions.discard_prepared()
 
 
 def _dispatch(

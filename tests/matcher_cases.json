@@ -1,0 +1,9 @@
+[
+  {"rules":["cache/","!cache/file"],"path":"cache/file","directory":false,"excluded":true},
+  {"rules":["*.log","!keep.log"],"path":"lib/keep.log","directory":false,"excluded":false},
+  {"rules":["cache/"],"path":"app/cache","directory":false,"excluded":false},
+  {"rules":["cache/"],"path":"app/cache","directory":true,"excluded":true},
+  {"rules":["src/**/test?.py"],"path":"src/a/b/test1.py","directory":false,"excluded":true},
+  {"rules":["*.log","!keep.log","*.log"],"path":"keep.log","directory":false,"excluded":true},
+  {"rules":["App/Config"],"path":"app/Config","directory":false,"excluded":false}
+]

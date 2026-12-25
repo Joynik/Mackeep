@@ -34,6 +34,7 @@ class ApplicationsDatabase:
         # The errors of the applications, by application name
         self.errors: dict[str, str] = {}
         self.unsafe_paths: set[str] = set()
+        self.broken: set[str] = set()
 
         for config_file in ApplicationsDatabase.get_config_files():
             self._load_config_file(config_file)
@@ -84,6 +85,7 @@ class ApplicationsDatabase:
         filename: str = os.path.basename(config_file)
         app_name: str = filename[: -len(".cfg")]
 
+        self.broken.add(app_name)
         self.apps[app_name] = {
             "name": app_name,
             "config_file": config_file,
@@ -125,6 +127,7 @@ class ApplicationsDatabase:
         except configparser.Error:
             # The name is missing, the identifier of the application is used
             # instead, and the problem is reported.
+            self.broken.add(app_name)
             app_pretty_name = app_name
             problems.append(
                 f"Invalid application config file {config_file}: "
@@ -146,28 +149,6 @@ class ApplicationsDatabase:
         self.apps[app_name]["sqlite_files"] = sqlite_files
         home_files: set[str] = set()
         self.apps[app_name]["home_files"] = home_files
-        for section in ("configuration_files", "sqlite_databases"):
-            if not config.has_section(section):
-                continue
-            for path in config.options(section):
-                if not self.allow_external_paths and (
-                    path.startswith("/") or ".." in path.split("/")
-                ):
-                    self.unsafe_paths.add(app_name)
-                    problems.append(
-                        f"Invalid path in {config_file}: "
-                        + (
-                            f"unsupported absolute path: {path}"
-                            if path.startswith("/")
-                            else f"parent traversal is disabled: {path}"
-                        ),
-                    )
-                    continue
-                config_files.add(path)
-                if section == "sqlite_databases":
-                    sqlite_files.add(path)
-                home_files.add(path)
-
         # Add the XDG configuration files to sync
         home: str = os.path.expanduser("~/")
         failobj: str = f"{home}.config"
@@ -185,7 +166,12 @@ class ApplicationsDatabase:
         # The XDG configuration files, as listed in the config file
         xdg_files: set[str] = set()
         self.apps[app_name]["xdg_files"] = xdg_files
-        for section in ("xdg_configuration_files", "xdg_sqlite_databases"):
+        for section in (
+            "configuration_files",
+            "sqlite_databases",
+            "xdg_configuration_files",
+            "xdg_sqlite_databases",
+        ):
             if not config.has_section(section):
                 continue
             for path in config.options(section):
@@ -202,13 +188,17 @@ class ApplicationsDatabase:
                         ),
                     )
                     continue
-                xdg_files.add(path)
-                xdg_path = os.path.normpath(os.path.join(xdg_config_home, path))
-                if os.path.commonpath((xdg_path, home)) == home.rstrip(os.sep):
-                    xdg_path = os.path.relpath(xdg_path, home)
-                config_files.add(xdg_path)
-                if section == "xdg_sqlite_databases":
-                    sqlite_files.add(xdg_path)
+                resolved = path
+                if section.startswith("xdg_"):
+                    xdg_files.add(path)
+                    resolved = os.path.normpath(os.path.join(xdg_config_home, path))
+                    if os.path.commonpath((resolved, home)) == home.rstrip(os.sep):
+                        resolved = os.path.relpath(resolved, home)
+                else:
+                    home_files.add(path)
+                config_files.add(resolved)
+                if section.endswith("sqlite_databases"):
+                    sqlite_files.add(resolved)
 
         # Add the exclusion rules
         exclude, exclude_problems = self._parse_exclusions(

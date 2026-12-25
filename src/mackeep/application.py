@@ -16,9 +16,18 @@ from typing import Any
 from . import sqlite_backup, utils
 from .backupstate import BackupState, tree_entries
 from .config import ConfigError, project_paths
+from .events import PendingEvents
 from .excludes import Matcher, Pattern
 from .mackeep import Mackeep
-from .paths import entry_paths, folded_path, inside, same_entry, validate_pair
+from .paths import (
+    entry_paths,
+    folded_path,
+    inside,
+    protect_recovery,
+    same_entry,
+    under_live_target,
+    validate_pair,
+)
 from .transaction import Transaction
 
 # The type of the callback used to report the operations of an application.
@@ -69,8 +78,9 @@ class ApplicationProfile:
         self.failed = False
         self.replace_backup = True
         self._sensitive_paths: set[str] = set()
-        self._pending_events: list[tuple[str, dict[str, Any]]] | None = None
-        self._staged_paths: dict[str, str] = {}
+        self._pending_events: PendingEvents | None = None
+        self.backup_state: BackupState | None = None
+        self._staging: tuple[str, str] | None = None
         self.restore_state: BackupState | None = None
         self.track_restore: Callable[[str, str, ApplicationProfile], None] | None = None
         self._restoring = False
@@ -247,6 +257,12 @@ class ApplicationProfile:
             return path[len(prefix) :]
         return None
 
+    def planned_leaves(self, filename: str, local: str) -> set[str]:
+        """Reuse the preview traversal for deletion checks, including pruned folders."""
+        if not os.path.exists(local) or self.is_excluded(filename, os.path.isdir(local)):
+            return set()
+        return self._inventory_filtered(os.path.realpath(local), filename)
+
     def is_excluded(self, home_relative: str, is_dir: bool = False) -> bool:
         """
         Check if a path is excluded by the exclusion rules.
@@ -327,7 +343,8 @@ class ApplicationProfile:
             action (str): The action, e.g. "copy" or "skip_excluded".
             details: The details of the operation.
         """
-        for staged, destination in self._staged_paths.items():
+        if self._staging:
+            staged, destination = self._staging
             path = str(details.get("dst", ""))
             if inside(path, staged):
                 details["dst"] = (
@@ -335,7 +352,6 @@ class ApplicationProfile:
                     if path != staged
                     else destination
                 )
-                break
         if self._pending_events is not None:
             if self._restoring and action == "copy":
                 details["would_overwrite"] = os.path.lexists(
@@ -385,33 +401,19 @@ class ApplicationProfile:
 
         return relative
 
-    def _walk(self, src: str, relative: str) -> Iterator[tuple[str, str, bool]]:
-        """
-        Walk a directory, relative to the home directory.
-
-        The excluded paths are not filtered out, the caller decides what to
-        do with them.
-
-        Args:
-            src (str): The path of the directory to walk.
-            relative (str): The path of the directory, relative to the home
-                            directory.
-
-        Yields:
-            tuple of (str, str, bool): The path, the path relative to the home
-            directory and whether the path is a directory.
-        """
-        for name in sorted(os.listdir(src)):
-            path: str = os.path.join(src, name)
-            relative_path: str = f"{relative}/{name}" if relative else name
-            if self._sidecars and os.path.normpath(relative_path) in self._sidecars:
+    def _children(
+        self, src: str, relative: str
+    ) -> Iterator[tuple[str, str, str, bool, dict[str, str] | None]]:
+        """Share deterministic order, journal filtering and link policy across all traversals."""
+        with os.scandir(src) as entries:
+            children = sorted(entries, key=lambda item: item.name)
+        for child in children:
+            entry = f"{relative}/{child.name}" if relative else child.name
+            if self._sidecars and os.path.normpath(entry) in self._sidecars:
                 continue
-            is_dir: bool = os.path.isdir(path)
-
-            yield path, relative_path, is_dir
-
-            if is_dir and not os.path.islink(path):
-                yield from self._walk(path, relative_path)
+            directory = child.is_dir(follow_symlinks=False)
+            reason = self.exclusion_reason(entry, directory)
+            yield child.name, child.path, entry, directory, reason
 
     def _report_excluded(
         self,
@@ -449,27 +451,24 @@ class ApplicationProfile:
         os.makedirs(dst, exist_ok=True)
         copied: int = 0
 
-        for name in sorted(os.listdir(src)):
-            path: str = os.path.join(src, name)
-            relative_path: str = f"{relative}/{name}" if relative else name
-            if self._sidecars and os.path.normpath(relative_path) in self._sidecars:
-                continue
-            is_dir: bool = os.path.isdir(path)
-            destination: str = os.path.join(dst, name)
-
-            reason: dict[str, str] | None = self.exclusion_reason(
-                relative_path,
-                is_dir,
-            )
+        for name, path, relative_path, is_dir, reason in self._children(src, relative):
+            destination = os.path.join(dst, name)
             if reason is not None:
                 # An excluded directory is not walked.
                 self._report_excluded(path, relative_path, destination, reason)
                 continue
 
-            if is_dir and not os.path.islink(path):
+            if is_dir:
                 copied += self._copy_tree(path, destination, relative_path)
                 continue
 
+            if (
+                self._staging
+                and not self._restoring
+                and os.path.islink(path)
+                and inside(os.path.realpath(path), os.path.realpath(self._staging[1]))
+            ):
+                raise ConfigError(f"Cannot replace a backup containing the target of {path}")
             self._copy_file(path, destination, relative_path, nested=True)
             size: int = self._file_size(destination)
             copied += size
@@ -503,22 +502,12 @@ class ApplicationProfile:
         size: int = 0
         excluded: list[tuple[str, str, dict[str, str]]] = []
 
-        for name in sorted(os.listdir(src)):
-            path: str = os.path.join(src, name)
-            relative_path: str = f"{relative}/{name}" if relative else name
-            if self._sidecars and os.path.normpath(relative_path) in self._sidecars:
-                continue
-            is_dir: bool = os.path.isdir(path)
-
-            reason: dict[str, str] | None = self.exclusion_reason(
-                relative_path,
-                is_dir,
-            )
+        for _, path, relative_path, is_dir, reason in self._children(src, relative):
             if reason is not None:
                 excluded.append((path, relative_path, reason))
                 continue
 
-            if is_dir and not os.path.islink(path):
+            if is_dir:
                 sub_size, sub_excluded = self._plan_tree(path, relative_path)
                 size += sub_size
                 excluded.extend(sub_excluded)
@@ -561,24 +550,14 @@ class ApplicationProfile:
             self._report_file(src, dst, follow_link=True)
             return
 
-        for name in sorted(os.listdir(src)):
-            path: str = os.path.join(src, name)
-            relative_path: str = f"{relative}/{name}" if relative else name
-            if self._sidecars and os.path.normpath(relative_path) in self._sidecars:
-                continue
-            destination: str = os.path.join(dst, name)
-            is_dir: bool = os.path.isdir(path)
-
-            reason: dict[str, str] | None = self.exclusion_reason(
-                relative_path,
-                is_dir,
-            )
+        for name, path, relative_path, is_dir, reason in self._children(src, relative):
+            destination = os.path.join(dst, name)
             if reason is not None:
                 # An excluded directory is not walked.
                 self._report_excluded(path, relative_path, destination, reason)
                 continue
 
-            if is_dir and not os.path.islink(path):
+            if is_dir:
                 self._plan_files(path, destination, relative_path)
                 continue
 
@@ -641,8 +620,8 @@ class ApplicationProfile:
         """
         if not self.exclude and not self.xdg_exclude:
             return False
-        for _path, relative_path, is_dir in self._walk(src, relative):
-            if self.is_excluded(relative_path, is_dir):
+        for _, path, entry, folder, reason in self._children(src, relative):
+            if reason or (folder and self._contains_excluded(path, entry)):
                 return True
         return False
 
@@ -682,7 +661,7 @@ class ApplicationProfile:
                 and any(inside(other, path) for other in protected)
             ):
                 self._report_stale(relative_path, source, path, protected)
-            elif self.is_excluded(relative_path, is_dir):
+            elif self.is_excluded(relative_path, is_dir) or not os.path.lexists(source):
                 print(f"Note: {relative_path} will be removed from the backup.")
                 self._report("stale_in_backup", src=source, dst=path, will_remove=True)
             elif is_dir and not os.path.islink(path):
@@ -736,6 +715,32 @@ class ApplicationProfile:
         """List leaf entries, including symbolic links and empty directories."""
         return {suffix for suffix, leaf in tree_entries(root) if leaf}
 
+    def _check_local_tree(self, local: str, source: str, relative: str) -> None:
+        """Reject type conflicts and expose local-only leaves before replacement."""
+        if not self.dry_run and not (self.exclude or self.xdg_exclude):
+            return
+        with os.scandir(local) as children:
+            for child in sorted(children, key=lambda item: item.name):
+                entry = f"{relative}/{child.name}"
+                incoming = os.path.join(source, child.name)
+                folder = child.is_dir(follow_symlinks=False)
+                present = os.path.lexists(incoming)
+                incoming_folder = (
+                    present and not os.path.islink(incoming) and os.path.isdir(incoming)
+                )
+                if self.is_excluded(entry, folder):
+                    if present and not self.is_excluded(entry, incoming_folder):
+                        raise ConfigError(f"Restore conflicts with a local exclusion: {child.path}")
+                    continue
+                if folder:
+                    if present and not incoming_folder:
+                        if self._contains_excluded(child.path, entry):
+                            raise ConfigError(f"Cannot replace local exclusions: {child.path}")
+                    else:
+                        self._check_local_tree(child.path, incoming, entry)
+                elif not present and self.dry_run:
+                    self._report("remove_local", src=incoming, dst=child.path, will_remove=True)
+
     def _preserve_local_exclusions(
         self,
         existing: str,
@@ -762,7 +767,7 @@ class ApplicationProfile:
             if self.is_excluded(entry, os.path.isdir(old)):
                 if not os.path.lexists(new):
                     utils.copy(old, new, preserve_link=True, private=False)
-            elif os.path.isdir(old) and not os.path.islink(old):
+            elif os.path.isdir(old) and not os.path.islink(old) and not os.path.islink(new):
                 self._preserve_local_exclusions(old, new, entry)
 
     def _stage_copy(
@@ -774,7 +779,7 @@ class ApplicationProfile:
     ) -> None:
         """Build a fresh replacement without borrowing the old backup contents."""
         self._active_source = source
-        self._staged_paths[staged] = destination
+        self._staging = staged, destination
         if os.path.isdir(source):
             self._copy_tree(source, staged, relative)
             if self._restoring:
@@ -806,11 +811,13 @@ class ApplicationProfile:
         transaction: Transaction,
         state: BackupState | None,
         owned: set[str],
-        changed_roots: list[str],
+        changed_roots: set[str],
     ) -> None:
         """Plan or stage one entry, retaining ownership of declined replacements."""
         local, backup = self.get_filepaths(filename)
-        if any(inside(backup, root) for root in changed_roots):
+        if backup in changed_roots or any(
+            str(parent) in changed_roots for parent in Path(backup).parents
+        ):
             return
         source, destination = (backup, local) if self._restoring else (local, backup)
         try:
@@ -823,9 +830,6 @@ class ApplicationProfile:
                 *project_paths(config_path),
             ):
                 state.keep_previous(self.app_name, backup, owned)
-            return
-        if self.is_excluded(filename, os.path.isdir(source)):
-            self._report("skip_excluded", src=source, dst=destination)
             return
         linked = (
             os.path.islink(local)
@@ -841,6 +845,9 @@ class ApplicationProfile:
                     state.relative(os.path.join(backup, leaf)) for leaf in self._inventory(backup)
                 )
             return
+        if self.is_excluded(filename, os.path.isdir(source)):
+            self._report("skip_excluded", src=source, dst=destination)
+            return
         if (
             self._restoring
             and not os.path.isdir(source)
@@ -849,6 +856,9 @@ class ApplicationProfile:
             and self._contains_excluded(destination, filename)
         ):
             raise ConfigError(f"Cannot replace {destination} with a file: local exclusions exist")
+        protect_recovery(destination)
+        if self._restoring and os.path.isdir(destination) and not os.path.islink(destination):
+            self._check_local_tree(destination, source, filename)
         print(f"{'Recovering' if self._restoring else 'Backing up'} {filename} ...")
         if self.dry_run:
             if self._restoring and self.track_restore:
@@ -869,7 +879,7 @@ class ApplicationProfile:
                         filename,
                     )
                 )
-            changed_roots.append(backup)
+            changed_roots.add(backup)
             return
         if (
             os.path.lexists(destination)
@@ -890,7 +900,10 @@ class ApplicationProfile:
             return
 
         def build(staged: str) -> None:
-            self._stage_copy(source, destination, filename, staged)
+            try:
+                self._stage_copy(source, destination, filename, staged)
+            finally:
+                self._staging = None
             if state:
                 state.record_entries(source, staged, destination, owned)
                 state.preserve_shared(self.app_name, destination, staged)
@@ -899,20 +912,22 @@ class ApplicationProfile:
             for suffix in sqlite_backup.SUFFIXES:
                 journal = destination + suffix
                 if os.path.lexists(journal):
+                    if not self.replace_backup:
+                        raise ConfigError(f"SQLite journal removal declined: {journal}")
                     if state and state.relative(journal) in state.others(self.app_name):
                         raise ConfigError(f"Another application owns SQLite journal: {journal}")
                     transaction.prepare(journal, None)
                     if state:
-                        changed_roots.append(journal)
+                        changed_roots.add(journal)
         transaction.prepare(destination, build)
-        changed_roots.append(backup)
+        changed_roots.add(backup)
 
     def _prepare_cleanup(
         self,
         state: BackupState,
         transaction: Transaction,
         owned: set[str],
-        changed_roots: list[str],
+        changed_roots: set[str],
     ) -> None:
         """Stage only obsolete leaves that have no remaining owner."""
         others = state.others(self.app_name)
@@ -926,6 +941,9 @@ class ApplicationProfile:
             roots_by_key.setdefault(folded_path(root), []).append(root)
         for path in sorted(obsolete_paths):
             obsolete = os.path.join(state.root, path)
+            if under_live_target(state.root, path):
+                owned.add(path)
+                continue
             if not os.path.lexists(obsolete) or any(
                 same_entry(obsolete, os.path.join(state.root, alias))
                 for alias in protected_aliases.get(folded_path(path), ())
@@ -981,13 +999,18 @@ class ApplicationProfile:
             if not to_backup
             else {}
         )
-        state = BackupState(self.mackeep.mackeep_folder) if to_backup and self.app_name else None
+        state = (
+            (self.backup_state or BackupState(self.mackeep.mackeep_folder))
+            if to_backup and self.app_name
+            else None
+        )
         if state and not state.owners:
             state.owners.update(self.ownership_baseline)
         transaction = Transaction()
         owned: set[str] = set()
-        changed_roots: list[str] = []
-        self._pending_events = [] if not self.dry_run else None
+        changed_roots: set[str] = set()
+        pending = PendingEvents() if not self.dry_run else None
+        self._pending_events = pending
         try:
             for filename in self.files:
                 self._prepare_entry(filename, transaction, state, owned, changed_roots)
@@ -997,7 +1020,9 @@ class ApplicationProfile:
                 if self._restoring:
                     for entry in self.sqlite_files:
                         local, backup = self.get_filepaths(entry)
-                        if any(inside(backup, root) for root in changed_roots):
+                        if backup in changed_roots or any(
+                            str(parent) in changed_roots for parent in Path(backup).parents
+                        ):
                             sqlite_backup.check_closed(local)
                 transaction.commit()
                 events = self._pending_events or []
@@ -1026,7 +1051,8 @@ class ApplicationProfile:
             self._report("error", message=f"{exc}\n{hint}" if hint else str(exc))
         finally:
             self._pending_events = None
-            self._staged_paths.clear()
+            if pending is not None:
+                pending.close()
             transaction.close()
             if self._sensitive_paths:
                 paths = ", ".join(sorted(self._sensitive_paths)[:10])
@@ -1039,18 +1065,18 @@ class ApplicationProfile:
                 self._sensitive_paths.clear()
         if state and not self.dry_run and not self.failed:
             state.prune_empty_parents(self.app_name, owned)
+            state.accept_commit()
 
     def _inventory_filtered(self, source: str, relative: str) -> set[str]:
         """Inventory the dry-run without following nested directory links."""
         if os.path.islink(source) or not os.path.isdir(source):
             return {""}
         entries: set[str] = set()
-        for name in os.listdir(source):
-            path = os.path.join(source, name)
-            entry = f"{relative}/{name}"
-            if self._sidecars and os.path.normpath(entry) in self._sidecars:
+        for name, path, entry, folder, reason in self._children(source, relative):
+            if reason:
                 continue
-            if self.is_excluded(entry, os.path.isdir(path)):
+            if not folder:
+                entries.add(name)
                 continue
             entries.update(
                 os.path.join(name, leaf) if leaf else name
@@ -1068,6 +1094,8 @@ class ApplicationProfile:
 
     def _install_link(self, local: str, backup: str) -> None:
         """Stage both backup data and the local link before replacing either."""
+        protect_recovery(backup)
+        protect_recovery(local)
         transaction = Transaction()
         try:
             transaction.prepare(backup, lambda staged: utils.copy(local, staged))
@@ -1079,6 +1107,7 @@ class ApplicationProfile:
     @staticmethod
     def _replace_with_link(backup: str, local: str) -> None:
         """Create a link before replacing an existing local entry."""
+        protect_recovery(local)
         transaction = Transaction()
         try:
             transaction.prepare(local, lambda staged: utils.link(backup, staged))
@@ -1156,6 +1185,7 @@ class ApplicationProfile:
                         f"A {file_type} named {mackeep_filepath} already exists "
                         "in the backup. Replace it?",
                     ):
+                        self.failed = self.failed or not self.replace_backup
                         continue
                 self._install_link(home_filepath, mackeep_filepath)
             elif self.verbose:
@@ -1247,6 +1277,8 @@ class ApplicationProfile:
                         "Do you want to replace it with your backup?",
                     ):
                         self._replace_with_link(mackeep_filepath, home_filepath)
+                    else:
+                        self.failed = self.failed or not self.replace_backup
                 else:
                     self._replace_with_link(mackeep_filepath, home_filepath)
             elif self.verbose:

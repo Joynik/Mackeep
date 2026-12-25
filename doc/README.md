@@ -53,6 +53,45 @@ multiple accounts or an unrecognized localized My Drive folder, select the exact
 `file_system`. Before restoring on another Mac, wait for sync and download files that are only
 available online.
 
+### Full version archives
+
+Enable **Version archives** in desktop Settings or add this section to the main configuration.
+Existing configurations keep their storage layout until you enable the option.
+
+```ini
+[versions]
+enabled = true
+keep = 5
+```
+
+- With `file_system`, the newest backup stays unpacked in the configured directory. Before replacing
+  an indexed backup, Mackeep compresses it into the adjacent `Mackeep.versions` folder. The folder
+  name follows the configured directory name.
+- With `google_drive`, `dropbox` or `icloud`, Mackeep keeps the unpacked copy in
+  `~/.local/share/mackeep/snapshots/<storage-id>/current`. Each successful backup publishes one full
+  `.tar.gz` file to the provider's `Mackeep.versions` folder. The sync client handles upload and
+  download. Wait for sync before switching computers. A fresh workspace starts from the latest
+  archive if available. Remove legacy links before switching. Existing provider folders stay intact.
+- `keep` accepts 1 through 100 archives and defaults to 5. Rotation runs after success and includes
+  the newest cloud archive. Archives use UTC timestamps and a unique suffix. They are unencrypted.
+  Leave space for the current copy, staging, compression and one prepared restore.
+
+In the restore sheet, choose the current local copy or a dated version. The default is the current
+copy for local storage and the newest archive for cloud storage. The CLI can pin the same filename
+for preview and restore. Substitute an actual filename from the list for `$archive`.
+
+```sh
+mackeep-cli versions list
+mackeep-cli versions prepare "$archive"
+mackeep-cli restore --dry-run --archive="$archive"
+mackeep-cli restore --archive="$archive"
+```
+
+Preparation unpacks one archive into a local cache and validates its ownership index. A dry run
+requires prior preparation and writes nothing. A direct restore prepares the archive automatically.
+A successful restore clears the cache. Use `--archive=current` for the unpacked copy or
+`--archive=latest` for the newest archive.
+
 ### Switching storage
 
 For copy mode, wait for active operations to finish, copy the entire backup folder (including
@@ -82,7 +121,7 @@ vim
 - Ignored applications are removed from the selection.
 - Naming an application, such as `mackeep-cli backup vim`, overrides both lists for that command. An
   unsupported name fails before backup data is changed.
-- Disabling an application does not delete its existing backup.
+- Disabling an application keeps its backup until the next successful full cleanup.
 
 ### Custom applications
 
@@ -156,9 +195,10 @@ replacement. Restore preserves excluded local files. If a backup file would repl
 contains local exclusions, restore reports a conflict and leaves the directory in place. Link mode
 skips entries containing excluded files because a link cannot filter its target.
 
-Malformed definitions and duplicate or unsupported rules produce warnings in `stderr`. Other usable
-rules can still be loaded; invalid application paths block an operation selecting that application.
-JSON exposes application problems in `error` and main-config problems in `errors`.
+Malformed definitions and duplicate or unsupported rules produce warnings in `stderr`. A broken
+definition or an unsafe application path blocks operations selecting that application. Main config
+errors block backup before replacement. JSON exposes application problems in `error` and main-config
+problems in `errors`.
 
 ## External paths
 
@@ -227,8 +267,14 @@ storage.
 Ownership is recorded in `.mackeep-state/owners.json` inside the backup. Data and the index are
 updated in the same application transaction. A successful backup removes that application's
 previously tracked leaves that are now excluded or no longer listed. Another application's owned
-leaves are retained when a shared directory is replaced. A still-listed but missing top-level source
-is skipped and its previous backup retained.
+leaves are retained when a shared directory is replaced. Missing sources can remove previously owned
+files. Review `stale_in_backup` in the backup preview and `remove_local` in the restore preview.
+
+Before writing, Mackeep asks for approval when at least 10 files and at least 30% of the affected
+files would disappear, or when at least 100 files would disappear. Review `backup --dry-run` with
+the same selection. Repeat the original command with the reported `--allow-removal=<token>`. The
+token binds the storage path, selected applications and removal paths. Even `--force` requires this
+approval. JSON reports `mass_removal` with `count`, `total` and `token`.
 
 An old backup without an index is initialized from currently listed definitions, including
 configured ignored applications. Paths removed before ownership was recorded cannot be identified
@@ -258,8 +304,8 @@ Transactions are per application, not for the entire command, and are not a powe
 journal. If rollback fails, temporary previous versions are kept and the error reports their
 locations. An ordinary cleanup failure warns with the retained workspace path and continues cleaning
 other workspaces; it does not undo a successful commit. Mackeep never automatically deletes
-workspaces from a failed rollback. Successful replacement removes the rollback copy; there is no
-version history. Leave enough free space for old and staged data.
+workspaces from a failed rollback. Successful replacement removes the rollback copy. Optional
+[full version archives](#full-version-archives) are independent of these temporary files.
 
 ### Legacy link mode
 
@@ -375,8 +421,24 @@ different name for a new project. To recover an existing project, restore its or
 and matching ownership index. Renaming a project keeps its UUID; the next backup uses the new name.
 Restore writes into the currently configured root. Deleting a definition keeps source files. Its
 snapshot remains until the next successful full backup with projects enabled. Each settings update
-keeps the previous JSON with a `.bak` suffix and replaces the live file atomically. Back up the
-definitions file separately when moving configuration to another computer.
+keeps the previous JSON with a `.bak` suffix and replaces the live file atomically.
+
+With projects enabled, a successful full or project backup saves definitions and templates in
+`.mackeep-state/project-catalog.json`. To recover on a new Mac, enable Projects and select
+**Recover projects** in the empty Projects view. Choose the snapshot and check each absolute
+destination root. Importing the catalog preserves identifiers and never replaces existing settings.
+Restore the files separately from the same snapshot. Older backups without a catalog require the
+original settings.
+
+For the CLI, list the catalog first. Replace the example ID with the returned project ID and provide
+a root for every project. Append the same `--archive=<filename>` to each command for a dated copy.
+
+```sh
+mackeep-cli projects recover
+mackeep-cli projects recover --project-data='{"project-id":"/Users/me/Work"}'
+mackeep-cli projects restore --dry-run
+mackeep-cli projects restore
+```
 
 ```text
 Project root/src/code.py → Backup/Project/<name>/src/code.py
@@ -477,6 +539,9 @@ delete application settings or backup data. Removal is explicit.
 
 ### Schema and configuration
 
+The config response includes `versions_enabled`, `cloud_archives`, `archives` (newest first) and
+`archive_directory`. The resolved backup directory points to the unpacked copy.
+
 Current `schema_version` is **4**. Consumers must handle unsupported schema versions rather than
 assume deletion semantics from an older response.
 
@@ -575,6 +640,7 @@ Excluded directories remain a single action and are not walked.
 | `skip_missing` | Source is missing |
 | `skip_excluded` | Exclusion prevented copying |
 | `stale_in_backup` | Stale backup data; `will_remove: true` marks planned cleanup |
+| `remove_local` | Local file that a directory restore would remove |
 | `error` | Application operation failed |
 
 Detailed exclusion actions can include `reason` with `pattern`, `section`, and `file`. In file
@@ -582,6 +648,11 @@ detail, an existing destination is a `conflict` with `would_overwrite: true` ins
 Entry detail may report a copy and a conflict for the same entry. Its bytes contribute once to the
 summary. Restore marks the copy row with `would_overwrite: true` when the destination already
 exists. `summary.files` counts copy actions, not all files in the filesystem.
+
+Restore previews include `summary.restore_totals` with `new`, `replace`, `skip`, and `remove`. Each
+copy and its matching conflict count as one replacement. Skips include missing and excluded sources.
+Removals refer to local paths. The counts cover the whole plan at the requested detail level, even
+when the list is truncated. Older tools can omit this object.
 
 `--max-actions` is a positive retained-action limit, default 5000. If exceeded, `summary` adds
 `truncated: true`, `limit`, and `action_digest`. The digest covers all actions, including omitted

@@ -92,6 +92,19 @@ class Config:
         self._global_xdg_exclude = self._parse_exclusions("xdg_exclude")
 
     @property
+    def archive_count(self) -> int:
+        """Zero preserves the unversioned layout for existing configurations."""
+        try:
+            if not self._parser.getboolean("versions", "enabled", fallback=False):
+                return 0
+            keep = self._parser.getint("versions", "keep", fallback=5)
+        except (ValueError, TypeError) as exc:
+            raise ConfigError("Invalid versions settings") from exc
+        if keep not in range(1, 101):
+            raise ConfigError("versions.keep must be between 1 and 100")
+        return keep
+
+    @property
     def sqlite_enabled(self) -> bool:
         """Use SQLite snapshots only for explicitly selected databases."""
         try:

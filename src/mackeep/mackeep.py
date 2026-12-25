@@ -24,11 +24,12 @@ class Mackeep:
     ) -> None:
         """Mackeep Constructor."""
         self._config: Config = Config(config_file, read_only=read_only)
+        self.snapshot: str | None = None
 
     @property
     def mackeep_folder(self) -> str:
         """Resolve storage only when a command needs it."""
-        return self._config.fullpath
+        return self.snapshot or self._config.fullpath
 
     @property
     def config(self) -> Config:

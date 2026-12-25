@@ -46,6 +46,10 @@ class BackupState:
         self.owners: dict[str, list[str]] = {}
         self.modes: dict[str, int] = {}
         self._saved: tuple[dict[str, list[str]], dict[str, int]] | None = None
+        self._prepared: tuple[dict[str, list[str]], dict[str, int]] | None = None
+        self._other_leaves: tuple[str, set[str]] | None = None
+        if os.path.islink(os.path.dirname(self.path)):
+            raise ConfigError("The backup ownership index cannot be a symlink")
         if os.path.lexists(self.path):
             if os.path.islink(self.path) or os.path.islink(os.path.dirname(self.path)):
                 raise ConfigError("The backup ownership index cannot be a symlink")
@@ -106,7 +110,20 @@ class BackupState:
 
     def others(self, app: str) -> set[str]:
         """Return leaf entries owned by other applications."""
-        return {path for owner, paths in self.owners.items() if owner != app for path in paths}
+        if self._other_leaves is None or self._other_leaves[0] != app:
+            self._other_leaves = (
+                app,
+                {path for owner, paths in self.owners.items() if owner != app for path in paths},
+            )
+        return self._other_leaves[1]
+
+    def accept_commit(self) -> None:
+        """Advance the shared in-memory index only after the transaction succeeds."""
+        if self._prepared:
+            self.owners, self.modes = self._prepared
+            self._saved = self.owners, self.modes.copy()
+            self._prepared = None
+        self._other_leaves = None
 
     def keep_previous(self, app: str, root: str, owned: set[str]) -> None:
         """Retain ownership when an entry was skipped or replacement declined."""
@@ -180,6 +197,7 @@ class BackupState:
             os.chmod(destination, 0o600)
 
         transaction.prepare(self.path, write)
+        self._prepared = owners, modes
 
     def record_entries(self, source: str, staged: str, destination: str, owned: set[str]) -> None:
         """Capture ownership and original permissions in one staging traversal."""

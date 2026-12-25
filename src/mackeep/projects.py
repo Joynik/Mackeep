@@ -33,16 +33,16 @@ class ProjectStore:
 
     def load(self) -> list[dict[str, Any]]:
         """Resolve active template rules for every operation."""
-        projects, templates = self._read()
+        projects, templates = self.records()
         return [_resolve(project, templates) for project in projects]
 
     def definitions(self) -> list[dict[str, Any]]:
         """Return only editable project data for list/save round trips."""
-        return self._read()[0]
+        return self.records()[0]
 
     def catalog(self) -> dict[str, Any]:
         """Keep editable paths separate from the effective rules."""
-        projects, templates = self._read()
+        projects, templates = self.records()
         for project in projects:
             if not project.get("templates"):
                 continue
@@ -51,7 +51,7 @@ class ProjectStore:
             project["effectiveExclude"] = resolved["exclude"]
         return {"schema_version": SCHEMA_VERSION, "projects": projects, "templates": templates}
 
-    def _read(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    def records(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         """Read all definitions without creating files."""
         path = self.path
         if len(self.paths) > 1 and all(os.path.lexists(candidate) for candidate in self.paths):
@@ -84,6 +84,28 @@ class ProjectStore:
         _check_links(projects, templates)
         return projects, templates
 
+    def recover(self, source: Path, roots: dict[str, str] | None) -> dict[str, Any]:
+        """Read portable definitions or import them with explicit root mappings."""
+        if source.is_symlink() or source.parent.is_symlink() or not source.is_file():
+            raise ConfigError("No portable project catalog in this snapshot")
+        reader = ProjectStore(str(source))
+        reader.paths = (source,)
+        projects, templates = reader.records()
+        if roots is None:
+            return reader.catalog()
+        with storage_lock(str(self.paths[-1])):
+            if any(os.path.lexists(path) for path in self.paths):
+                raise ConfigError(
+                    "Project settings already exist. Recovery will not overwrite them."
+                )
+            if not isinstance(roots, dict) or set(roots) != {p["id"] for p in projects}:
+                raise ConfigError("Choose a destination root for every project")
+            mapped = [validate({**p, "root": roots[p["id"]]}) for p in projects]
+            for project in mapped:
+                validate_pair(project["root"], str(source.parent.parent))
+            self._write(self.paths[0], self.paths[0], {"projects": mapped, "templates": templates})
+        return self.catalog()
+
     def update(
         self,
         value: dict[str, Any] | None,
@@ -99,7 +121,7 @@ class ProjectStore:
             source = self.path
             if source.is_symlink():
                 raise ConfigError("The project settings file cannot be a symlink")
-            projects, templates = self._read()
+            projects, templates = self.records()
             if template:
                 _edit_template(projects, templates, value, identifier, transfer)
             elif value is None:
@@ -108,6 +130,9 @@ class ProjectStore:
                 projects = [project for project in projects if project["id"] != identifier]
             else:
                 project = validate(value)
+                for old in projects:
+                    if old["id"] == project["id"] and "precedence" in old:
+                        project["precedence"] = old["precedence"]
                 projects = [old for old in projects if old["id"] != project["id"]]
                 projects.append(project)
                 _unique(projects)
@@ -182,8 +207,13 @@ def validate(value: Any) -> dict[str, Any]:
     if not isinstance(enabled, bool):
         raise ConfigError("Project enabled must be true or false")
     links = _ids(value.get("templates", []))
+    precedence = value.get("precedence", {})
+    if not isinstance(precedence, dict):
+        raise ConfigError("Invalid transferred exclusion order")
+    precedence = {key: _ids(ids) for key, ids in precedence.items() if key in exclude}
     return {
         **({"templates": links} if links else {}),
+        **({"precedence": precedence} if precedence else {}),
         "schema_version": SCHEMA_VERSION,
         "id": identifier,
         "name": name.strip(),
@@ -241,11 +271,19 @@ def _merge(project: Record, rules: list[Record]) -> Record:
 
 def _resolve(project: Record, templates: list[Record]) -> Record:
     links = set(project.get("templates", []))
-    return (
-        _merge(project, [t for t in templates if t["enabled"] and t["id"] in links])
-        if links
-        else project
-    )
+    rules = [t for t in templates if t["enabled"] and t["id"] in links]
+    result = _merge(project, rules) if links else project.copy()
+    order = project.get("precedence", {})
+    if order:
+        # A transferred rule keeps its slot relative to still-linked templates.
+        pending = list(project["exclude"])
+        patterns = []
+        for rule in rules:
+            patterns.extend(p for p in pending if rule["id"] not in order.get(p, []))
+            pending = [p for p in pending if rule["id"] in order.get(p, [])]
+            patterns.extend(rule["exclude"])
+        result["exclude"] = list(reversed(dict.fromkeys(reversed(patterns + pending))))
+    return result
 
 
 def _edit_template(
@@ -275,6 +313,7 @@ def _edit_template(
         rule = next((t for t in templates if t["id"] == identifier), None)
         if rule is None:
             raise ConfigError("Unknown template")
+        preceding = [t["id"] for t in templates[: templates.index(rule)]]
         templates.remove(rule)
         members = set()
     for project in projects:
@@ -284,7 +323,18 @@ def _edit_template(
                 project["templates"] = [*links, identifier]
         elif identifier in links:
             if value is None and transfer:
-                project.update(_merge(project, [rule]))
+                if project.get("precedence"):
+                    project["exclude"] = _resolve(project, [rule])["exclude"]
+                project.update(
+                    _merge(
+                        project,
+                        [{**rule, "exclude": [] if project.get("precedence") else rule["exclude"]}],
+                    )
+                )
+                if preceding and rule["exclude"]:
+                    order = project.setdefault("precedence", {})
+                    for pattern in rule["exclude"]:
+                        order[pattern] = preceding
             links.remove(identifier)
             if not links:
                 del project["templates"]

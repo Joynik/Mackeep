@@ -6,7 +6,7 @@ from pathlib import Path
 from .application import Reporter
 from .backupstate import BackupState
 from .config import ConfigError
-from .paths import STATE_DIRECTORY, folded_path, inside, same_entry
+from .paths import STATE_DIRECTORY, folded_path, inside, live_target, recovery_directory, same_entry
 from .projects import PREFIX
 from .transaction import Transaction
 
@@ -30,18 +30,11 @@ def _obsolete_paths(root: str, retained: set[str], *, preserve_projects: bool) -
             for entry in children:
                 relative = os.path.relpath(entry.path, root)
                 is_directory = entry.is_dir(follow_symlinks=False)
-                recovery = (
-                    is_directory
-                    and entry.name.startswith(".mackeep-")
-                    and any(
-                        os.path.lexists(os.path.join(entry.path, name))
-                        for name in ("previous", "failed", "new")
-                    )
-                )
                 if (
                     relative == STATE_DIRECTORY
                     or (preserve_projects and relative == "Project")
-                    or recovery
+                    or (is_directory and recovery_directory(entry.path))
+                    or ((is_directory or relative not in keep) and live_target(root, relative))
                 ):
                     protect(relative)
                     continue
