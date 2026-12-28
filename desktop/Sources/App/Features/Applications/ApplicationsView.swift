@@ -14,6 +14,7 @@ enum ApplicationsSheet: Identifiable {
 
 /// The list of the applications of Mackeep.
 struct ApplicationsView: View {
+    @Environment(AppEnvironment.self) private var environment
     @Environment(\.workspaceTheme) private var theme
     /// The model of the list.
     @Bindable var model: ApplicationsModel
@@ -207,6 +208,10 @@ struct ApplicationsView: View {
                 .tag(application.name)
                 .listRowSeparator(.hidden)
                 .contextMenu {
+                    Button(L10n.string("backup.restore") + "…") {
+                        environment.backup.restoreStart = RestoreStart(owner: application.name)
+                    }
+                    Divider()
                     if application.isCustom {
                         Button(L10n.string("applications.edit")) {
                             edit(application)

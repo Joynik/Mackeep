@@ -37,6 +37,7 @@ flowchart TD
 | `src/mackeep/paths.py` | HOME/external mapping, containment, and overlap checks |
 | `src/mackeep/projects.py` | Independent project definitions and root-relative copy profiles |
 | `src/mackeep/transaction.py` | Staging, replacement, rollback, and temporary-version cleanup |
+| `src/mackeep/selective.py` | Catalog eligible leaves, validate selective restore plans and stage per-owner writes |
 | `src/mackeep/backupstate.py` | Validated per-application leaf ownership |
 | `src/mackeep/inifile.py` | INI parsing and duplicate-section/option diagnostics |
 | `src/mackeep/jsonapi.py` | JSON serialization and schema version |
@@ -92,6 +93,12 @@ not different machines connected through cloud sync. Copy events are buffered du
 published after commit, so consumers do not mistake staged data for completed writes.
 
 ## Ownership and exclusions
+
+The restore wizard keeps its own selection and sends owner IDs and snapshot-relative keys through
+CLI standard input. The CLI reconstructs source and destination paths from the selected snapshot and
+current definitions. It checks the reviewed digest under the storage lock before staging. Each owner
+uses a separate transaction for selected files, links and empty directories. Directory selection
+expands to those entries before preview, so unrelated local files survive.
 
 The backup index `.mackeep-state/owners.json` maps application identifiers to relative leaf paths,
 including links and empty directories. An optional `modes` map records original ordinary permission

@@ -33,11 +33,11 @@ case "$*" in
         [ "$(cat "$saved")" = original ]
         printf changed > "$file"
         ;;
-    "--json restore --dry-run")
+    "--json restore --dry-run"|"--json restore --selection --dry-run"|"--json restore --dry-run --selection")
         [ "$(cat "$file")" = changed ]
         exec "$cli" "$@"
         ;;
-    "--json restore --force")
+    "--json restore --force"|"--json restore --selection --force")
         [ "$(cat "$file")" = changed ]
         "$cli" "$@"
         [ "$(cat "$file")" = original ]

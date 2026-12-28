@@ -45,7 +45,7 @@ final class BackupModel {
             switch self {
             case .all: true
             case .copy: action.action == "copy"
-            case .skipped: action.action == "skip_excluded"
+            case .skipped: action.action == "skip_excluded" || action.action == "skip_existing"
             case .missing: action.action == "skip_missing"
             case .conflict: action.action == "conflict"
             case .localRemoval: action.action == "remove_local"
@@ -97,6 +97,8 @@ final class BackupModel {
     var plannedCommand: String?
     var canCancel = false
     var isStopping = false
+    var restoreStart: RestoreStart?
+    private(set) var plannedSelection: RestoreRequest?
     var plannedApplication: String?
     var plannedConfig: MackeepConfig?
     var activity: NSObjectProtocol?
@@ -215,6 +217,7 @@ final class BackupModel {
     }
 
     func resetResults(command: String, preview: Bool) {
+        plannedSelection = nil
         displayedCommand = command
         isPreview = preview
         plan = nil
@@ -238,10 +241,12 @@ final class BackupModel {
     /// The work is done out of the main thread, so the window stays alive.
     ///
     /// - Parameter application: The application, when there is one.
-    func dryRunRestore(application: String? = nil, archive: String? = nil) {
+    func dryRunRestore(
+        application: String? = nil, archive: String? = nil, selection: RestoreRequest? = nil
+    ) {
         guard !isRunning else { return }
         self.archive = archive
-        computePlan(of: "restore", application: application)
+        computePlan(of: "restore", application: application, selection: selection)
     }
 
     /// Compute the plan of a command, without doing it.
@@ -249,7 +254,9 @@ final class BackupModel {
     /// - Parameters:
     ///   - action: The action of the command, "backup" or "restore".
     ///   - application: The application, when there is one.
-    private func computePlan(of action: String, application: String?) {
+    private func computePlan(
+        of action: String, application: String?, selection: RestoreRequest? = nil
+    ) {
         guard var command, !isRunning else { return }
         let token = CommandCancellation()
         command.cancellation = token
@@ -274,16 +281,15 @@ final class BackupModel {
                     try command.runJSON(["--json", "config"], as: MackeepConfig.self)
                 }.value
                 guard !token.isCancelled else { return }
-                archiveNames = config.archives ?? []
-                archive = nil
-                if action == "restore", config.versionsEnabled == true {
-                    let selected =
-                        requested
-                        ?? (config.cloudArchives == true ? archiveNames.first : nil)
-                        ?? "current"
-                    archive = selected
-                    arguments.append("--archive=" + selected)
-                    try await command.prepareArchive(selected)
+                if action == "restore" {
+                    try await selectArchive(
+                        requested, config: config, command: command,
+                        arguments: &arguments)
+                    if let selection {
+                        command.input = try selection.encoded(
+                            for: config, archive: requested, path: command.path)
+                        arguments.append("--selection")
+                    }
                 }
                 guard !token.isCancelled else { return }
                 let result = try await Task.detached(priority: .userInitiated) {
@@ -292,6 +298,7 @@ final class BackupModel {
                 if !token.isCancelled {
                     self.plan = result
                     plannedCommand = action
+                    plannedSelection = selection
                     plannedApplication = application
                     plannedConfig = config
                 }
@@ -337,7 +344,7 @@ extension BackupModel {
             case "copy":
                 if willOverwrite(row) { totals.replace += 1 } else { totals.new += 1 }
             case "remove_local": totals.remove += 1
-            case "skip_missing", "skip_excluded": totals.skip += 1
+            case "skip_missing", "skip_excluded", "skip_existing": totals.skip += 1
             default: break
             }
         }

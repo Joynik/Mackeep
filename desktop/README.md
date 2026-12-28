@@ -49,6 +49,28 @@ disk.
 See the [CLI reference](../doc/README.md) for replacement, cleanup, exclusions, and external-path
 behavior.
 
+## Selective restore
+
+1. Choose **Restore…** in Backup/Restore. You can also right-click an application or project and
+   choose **Restore…** to select it and expand its files.
+2. Choose the current backup or one dated archive. Choose **All**, **Applications** or **Projects**.
+   Search by name, identifier or path. **Select All** applies to the visible results. Expand several
+   items to combine individual files and folders. Changing the category resets the selection.
+   Changing the archive starts again with the original context.
+3. Choose the original locations or an existing folder. Another folder preserves the backup layout,
+   including `Project/<name>/` for projects. Choose replacement, missing files only or a decision
+   for each conflict.
+4. Check the destination paths, counts and size. Resolve any conflicts and preview again. Choose
+   **Restore** to apply the plan. Stopping before a project or application commits discards its
+   staged files. Earlier completed items remain restored.
+
+Selective restore leaves other files alone and keeps your backup selection unchanged. If an item is
+unavailable, check its definition, exclusions and the archive date. Enable Projects before restoring
+projects. On the first screen with nothing selected, **Restore configured items…** opens the
+original full restore preview. This mode can remove local files inside restored folders.
+
+## Operations
+
 Selection saves finish before preview or execution; a failed save restores the persisted checkboxes
 and prevents that operation. Editing an application does not enable it. Restore confirmation
 requires a successful preview for the same application scope. After pending selection saves finish,
@@ -57,8 +79,8 @@ another confirmation. The bundled CLI compares nested paths and metadata, includ
 files since preview. Other processes can still edit files after the check. External edits to an open
 definition require reload or explicit overwrite.
 
-Cancellation stops previews immediately. During backup/restore it waits for the current application
-to finish, then stops before the next one. This requires a CLI advertising
+Cancellation stops previews immediately. During backup or a full restore, it waits for the current
+application to finish, then stops before the next one. This requires a CLI advertising
 `supports_safe_cancellation`; older tools have no execution cancel button. Ordinary Quit and logout
 wait for preparation to stop or the running CLI to finish safely; older tools are allowed to finish
 without a signal. An activity prevents idle system sleep and automatic termination during an

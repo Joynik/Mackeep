@@ -514,6 +514,29 @@ one project regardless of its checkbox. Save and delete reject `--dry-run`.
 only; diagnostics go to stderr. No prompts are asked. `--force-no` is implied unless `--force` is
 supplied. Check both JSON errors and process exit status.
 
+### Selective restore
+
+Check `supports_selective_restore` in the config response. Send one JSON object on standard input to
+`mackeep-cli --json restore --selection --dry-run`. Use the same prepared `--archive` for every step
+when restoring a dated copy.
+
+1. Send `{"catalog":true}`. Each item in `items` has an `id`, a `title` and a `files` array. Each
+   file has a backup-relative `path`, byte `size` and a `directory` flag for empty directories.
+   `unavailable` lists owners without a usable definition or eligible paths. Project IDs use
+   `project:<UUID>`. The catalog applies active exclusions and checks ownership when indexed.
+2. Send the selected paths under their exact owner IDs. For example, use
+   `{"files":{"vim":[".vimrc"]},"policy":"missing"}`. The optional `destination` must name an
+   existing absolute folder. It preserves the relative backup layout. Omitting it uses the current
+   definitions. No local files outside the selection are removed.
+3. Choose `replace`, `missing` or `ask`. For `ask`, send another preview with a `decisions` object
+   mapping each conflict's exact `dst` to `true` for replacement or `false` to skip. Review the
+   complete list of selected actions. Selective previews include every row regardless of
+   `--max-actions` and count only planned copies in `total_bytes`.
+4. Add `confirmation` with the final `summary.action_digest` to the same request. Replace
+   `--dry-run` with `--force`. A changed plan or unresolved conflict blocks writes. Each owner
+   commits separately. A `file` event with action `stage` reports preparation. Committed rows use
+   `copy` or `skip_existing`. A stop during staging discards the unfinished owner.
+
 ### Library commands
 
 The catalog can be checked and updated independently of a Mackeep release:
@@ -579,9 +602,10 @@ writable. Check `storage.exists` for the backup directory. New configurations us
 with an empty resolved backup path.
 
 `supports_safe_cancellation` is optional for compatibility with older tools. When true, SIGUSR1
-requests a stop after the current application transaction. No further application starts; the
-command emits a `cancelled` error and exits with status 130. This does not interrupt a commit or
-rollback. Consumers must check this capability before sending the signal to an older CLI.
+requests a stop at a safe boundary. Selective restore can stop while staging. Other operations
+finish the current application first. The command emits a `cancelled` error and exits with status
+130. This does not interrupt a commit or rollback. Consumers must check this capability before
+sending the signal to an older CLI.
 
 ### Application descriptions
 
@@ -650,14 +674,16 @@ summary. Restore marks the copy row with `would_overwrite: true` when the destin
 exists. `summary.files` counts copy actions, not all files in the filesystem.
 
 Restore previews include `summary.restore_totals` with `new`, `replace`, `skip`, and `remove`. Each
-copy and its matching conflict count as one replacement. Skips include missing and excluded sources.
-Removals refer to local paths. The counts cover the whole plan at the requested detail level, even
-when the list is truncated. Older tools can omit this object.
+copy and its matching conflict count as one replacement. Skips include missing and excluded sources
+and any destinations kept during selective restore. Removals refer to local paths. The counts cover
+the whole plan at the requested detail level, even when the list is truncated. Older tools can omit
+this object.
 
-`--max-actions` is a positive retained-action limit, default 5000. If exceeded, `summary` adds
-`truncated: true`, `limit`, and `action_digest`. The digest covers all actions, including omitted
-rows. Totals cover all visited actions. The limit does not stop traversal or bound all planning
-memory. Dry-run does not predict what a later interactive confirmation will accept.
+For ordinary previews, `--max-actions` is a positive retained-action limit, default 5000. If
+exceeded, `summary` adds `truncated: true`, `limit`, and `action_digest`. The digest covers all
+actions, including omitted rows. Totals cover all visited actions. The limit does not stop traversal
+or bound all planning memory. Dry-run does not predict what a later interactive confirmation will
+accept.
 
 Restore previews with copy operations also return `action_digest` without truncation. The digest
 includes nested source and destination paths, file identity, permissions, size and timestamps. It

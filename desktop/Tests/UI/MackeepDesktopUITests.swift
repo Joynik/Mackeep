@@ -110,12 +110,50 @@ final class MackeepDesktopUITests: XCTestCase {
         let success = application.descendants(matching: .any)["backup.success"]
         XCTAssertTrue(success.waitForExistence(timeout: 15))
         application.buttons["backup.restore"].click()
+        for id in ["restore.all", "restore.options", "restore.preview"] {
+            let button = application.buttons[id]
+            XCTAssertTrue(button.waitForExistence(timeout: 10))
+            XCTAssertTrue(button.wait(for: \.isEnabled, toEqual: true, timeout: 15))
+            button.click()
+        }
         let confirm = application.buttons["backup.restore.confirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 10))
         XCTAssertTrue(confirm.wait(for: \.isEnabled, toEqual: true, timeout: 15))
         XCTAssertFalse(success.exists)
         confirm.click()
         XCTAssertTrue(confirm.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(success.waitForExistence(timeout: 15))
+    }
+
+    func testSelectiveRestoreFromApplicationMenuWithRealCLI() throws {
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/round-trip.sh")
+        application.launchEnvironment["MACKEEP_TEST_CLI"] = fixture.path
+        try startTheApplication()
+        for id in ["sidebar.backup", "backup.run"] {
+            let button = application.buttons[id]
+            XCTAssertTrue(button.waitForExistence(timeout: 10))
+            button.click()
+        }
+        let success = application.descendants(matching: .any)["backup.success"]
+        XCTAssertTrue(success.waitForExistence(timeout: 15))
+        application.buttons["sidebar.applications"].click()
+        let row = application.staticTexts.matching(identifier: "applications.list.item")
+            .matching(NSPredicate(format: "label == 'Demo' OR value == 'Demo'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.rightClick()
+        let restore = application.menuItems["Restore…"]
+        XCTAssertTrue(restore.waitForExistence(timeout: 5))
+        restore.click()
+        for id in ["restore.options", "restore.preview", "backup.restore.confirm"] {
+            let button = application.buttons[id]
+            XCTAssertTrue(button.waitForExistence(timeout: 10))
+            XCTAssertTrue(button.wait(for: \.isEnabled, toEqual: true, timeout: 15))
+            XCTAssertFalse(success.exists)
+            button.click()
+        }
+        XCTAssertTrue(
+            application.buttons["backup.restore.confirm"].waitForNonExistence(timeout: 10))
         XCTAssertTrue(success.waitForExistence(timeout: 15))
     }
 

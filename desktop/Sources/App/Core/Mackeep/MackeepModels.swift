@@ -79,6 +79,7 @@ struct MackeepConfig: Codable, Equatable, Sendable {
     var projectsEnabled: Bool?
     var storageConfigured: Bool?
     var supportsSafeCancellation: Bool?
+    var supportsSelectiveRestore: Bool?
     var versionsEnabled: Bool?
     var cloudArchives: Bool?
     var archives: [String]?
@@ -88,6 +89,7 @@ struct MackeepConfig: Codable, Equatable, Sendable {
         case projectsEnabled = "projects_enabled"
         case storageConfigured = "storage_configured"
         case supportsSafeCancellation = "supports_safe_cancellation"
+        case supportsSelectiveRestore = "supports_selective_restore"
         case versionsEnabled = "versions_enabled"
         case cloudArchives = "cloud_archives"
         case archives

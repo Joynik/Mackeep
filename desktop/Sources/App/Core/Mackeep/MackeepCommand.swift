@@ -76,6 +76,7 @@ struct MackeepCommand: Sendable {
     /// The token that can stop the command.
     var cancellation: CommandCancellation?
     var queryTimeout: TimeInterval = 20
+    var input: Data?
 
     /// Run the tool and return what it writes on the standard output.
     ///
@@ -186,6 +187,15 @@ struct MackeepCommand: Sendable {
 
     // MARK: - Private
 
+    private func standardInput(_ temporary: UnsafeMutablePointer<FILE>?) throws -> FileHandle {
+        guard let input else { return .nullDevice }
+        guard let temporary else { throw CocoaError(.fileWriteUnknown) }
+        let handle = FileHandle(fileDescriptor: fileno(temporary), closeOnDealloc: false)
+        try handle.write(contentsOf: input)
+        try handle.seek(toOffset: 0)
+        return handle
+    }
+
     /// Run the tool and collect its output.
     /// Both pipes must be drained while the child is running.
     private func execute(
@@ -196,7 +206,10 @@ struct MackeepCommand: Sendable {
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
         process.environment = environment
-        process.standardInput = FileHandle.nullDevice
+        // A private, unlinked file avoids argv limits and pipe backpressure on large selections.
+        let temporary = input == nil ? nil : tmpfile()
+        defer { if let temporary { fclose(temporary) } }
+        process.standardInput = try standardInput(temporary)
         let output = Pipe()
         let errors = Pipe()
         process.standardOutput = output

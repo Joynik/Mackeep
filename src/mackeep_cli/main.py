@@ -42,6 +42,7 @@ Options:
   --json                    Output machine-readable JSON.
   --project-data=<json>      Project or template definition.
   --catalog                  Include templates and effective paths.
+  --selection                Read a selective JSON restore request from stdin.
   --archive=<name>           Restore a prepared version by filename, latest or current.
   --allow-removal=<token>    Confirm the exact large deletion set reported by backup.
   --transfer                 Keep template rules in linked projects.
@@ -108,7 +109,7 @@ from typing import Any, TextIO
 
 from docopt import docopt
 
-from mackeep import jsonapi, library, utils, versions
+from mackeep import jsonapi, library, selective, utils, versions
 from mackeep.application import ApplicationProfile, Reporter
 from mackeep.appsdb import ApplicationsDatabase
 from mackeep.backupstate import BackupState
@@ -837,6 +838,7 @@ def _config_json(ctx: _Context) -> dict[str, Any]:
         "allow_external_paths": config.allow_external_paths,
         "storage_configured": bool(config.path),
         "supports_safe_cancellation": True,
+        "supports_selective_restore": True,
         "global_exclude": config.global_exclude,
         "global_xdg_exclude": config.global_xdg_exclude,
     }
@@ -923,9 +925,106 @@ def _cmd_json_migrate(dry_run: bool, stream: TextIO) -> None:
     )
 
 
+def _selective_restore(ctx: _Context, stream: TextIO, *, force: bool) -> None:
+    """Keep the potentially large selection off the command line."""
+    ctx.mckp.check_for_usable_restore_env()
+    if sys.stdin.isatty():
+        raise ConfigError("Pipe a JSON restore selection to stdin")
+    try:
+        request = json.load(sys.stdin)
+    except ValueError as exc:
+        raise ConfigError("Invalid restore selection") from exc
+    if not isinstance(request, dict):
+        raise ConfigError("Expected a restore selection")
+    listing = request == {"catalog": True}
+    selected = request.get("files")
+    if listing:
+        if not ctx.dry_run:
+            raise ConfigError("A restore catalog requires --dry-run")
+    elif not isinstance(selected, dict) or not selected:
+        raise ConfigError("No restore selection")
+    state = BackupState(ctx.mckp.mackeep_folder)
+    ctx.restore_state = state
+    projects = {}
+    if ctx.mckp.config.projects_enabled:
+        projects = {PREFIX + p["id"]: p for p in ProjectStore(ctx.mckp.config.config_path).load()}
+    known = ctx.app_db.get_app_names() | projects.keys()
+    available = set(state.owners) if os.path.isfile(state.path) else known
+    names = available & known if listing else set(selected)
+    if not names <= (available & known):
+        raise ConfigError("Unknown restore item or disabled project")
+    catalogs = {}
+    items = []
+    unavailable = sorted(available - known) if listing else []
+    for owner in sorted(names):
+        if _cancel_requested:
+            raise SystemExit(CANCELLED_EXIT_CODE)
+        try:
+            if owner in ctx.app_db.unsafe_paths or owner in ctx.app_db.broken:
+                raise ConfigError(f"Unsafe definition: {owner}")
+            profile = _make_profile(ctx, owner, projects.get(owner))
+            profile.restore_state = state
+            if isinstance(profile, ProjectProfile):
+                profile.preflight("copy_files_from_mackeep_folder")
+            files = selective.catalog(profile, state)
+        except OSError, ValueError, ConfigError:
+            if not listing:
+                raise
+            if state.owners.get(owner):
+                unavailable.append(owner)
+            continue
+        if listing and files:
+            title = projects[owner]["name"] if owner in projects else ctx.app_db.get_name(owner)
+            items.append(
+                {
+                    "id": owner,
+                    "title": title,
+                    "files": [files[path].describe() for path in sorted(files)],
+                }
+            )
+        elif listing and state.owners.get(owner):
+            unavailable.append(owner)
+        if not listing:
+            catalogs[owner] = files
+    if listing:
+        jsonapi.emit(
+            {"schema_version": jsonapi.SCHEMA_VERSION, "items": items, "unavailable": unavailable},
+            stream,
+        )
+        return
+    operations, digest = selective.plan(selected, catalogs, request, state, ctx.versions)
+    reporter = _JsonReporter(
+        stream, ctx.dry_run, max(ctx.max_actions, len(operations)), restoring=True
+    )
+    if ctx.dry_run:
+        for item in operations:
+            reporter(item.action, item.row())
+        summary = reporter.summary(names)
+        summary["action_digest"] = digest
+        summary["total_bytes"] = sum(op.leaf.size for op in operations if op.action == "copy")
+        jsonapi.emit(
+            {
+                "schema_version": jsonapi.SCHEMA_VERSION,
+                "actions": reporter.actions,
+                "summary": summary,
+            },
+            stream,
+        )
+        return
+    if (
+        not force
+        or request.get("confirmation") != digest
+        or any(item.action == "conflict" for item in operations)
+    ):
+        raise ConfigError("Review and confirm the current restore plan and resolve all conflicts")
+    selective.restore(operations, reporter, lambda: _cancel_requested)
+
+
 def _cmd_json(args: dict[str, Any], ctx: _Context, stream: TextIO) -> None:
     """Run a command and write its JSON answer to the given stream."""
-    if args.get("projects"):
+    if args.get("--selection"):
+        _selective_restore(ctx, stream, force=args["--force"])
+    elif args.get("projects"):
         _cmd_projects(args, ctx, stream)
     elif args["config"]:
         jsonapi.emit(_config_json(ctx), stream)
@@ -1226,6 +1325,10 @@ def _run(args: dict[str, Any], json_mode: bool, stdout: TextIO) -> None:
         json_mode (bool): Whether the JSON output is enabled.
         stdout (TextIO): The stream the JSON is written to.
     """
+    if args.get("--selection") and (
+        not json_mode or not args["restore"] or args["projects"] or args["<application>"]
+    ):
+        raise ConfigError("--selection requires --json restore without a name")
     if args["--force"] and args["--force-no"]:
         sys.exit("Options --force and --force-no are mutually exclusive.")
     if args.get("--summary") and (not args["backup"] or args["--dry-run"]):

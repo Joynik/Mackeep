@@ -54,6 +54,7 @@ extension BackupModel {
         try await prepare()
         try checkForStop()
         let config = try await loadConfig(using: command)
+        var command = command
         try checkForStop()
 
         if name == "restore" {
@@ -64,6 +65,17 @@ extension BackupModel {
                     currentPlan, config: config, confirmedPlan: confirmedPlan,
                     confirmedConfig: confirmedConfig)
             else { return }
+            if var request = plannedSelection {
+                guard let digest = currentPlan.summary.actionDigest,
+                    currentPlan.summary.actions["conflict"] == nil,
+                    (currentPlan.summary.actions["copy"] ?? 0) > 0
+                else {
+                    throw MackeepCommandError.invalidAnswer(
+                        path: command.path, message: L10n.string("backup.restore.changed"))
+                }
+                request.confirmation = digest
+                command.input = try JSONEncoder().encode(request)
+            }
             resetResults(command: name, preview: false)
         }
 
@@ -90,6 +102,10 @@ extension BackupModel {
         cancellation = previewToken
         canCancel = true
         var arguments = ["--json", "restore"]
+        if let plannedSelection {
+            arguments.append("--selection")
+            previewCommand.input = try JSONEncoder().encode(plannedSelection)
+        }
         if let application { arguments.append(application) }
         arguments.append("--dry-run")
         if let archive { arguments.append("--archive=" + archive) }
@@ -127,7 +143,8 @@ extension BackupModel {
         let token = CommandCancellation(signal: SIGUSR1)
         cancellation = token
         canCancel = config.supportsSafeCancellation == true
-        let arguments = commandArguments(name: name, application: application)
+        let arguments = commandArguments(
+            name: name, application: application, selective: command.input != nil)
         let allowEmpty = allowsEmptySelection(config: config, application: application)
         let (events, continuation) = AsyncStream<OperationUpdate>.makeStream(
             bufferingPolicy: .bufferingNewest(256))
@@ -154,11 +171,12 @@ extension BackupModel {
         apply(result, token: token, name: name, application: application)
     }
 
-    private func commandArguments(name: String, application: String?) -> [String] {
+    private func commandArguments(name: String, application: String?, selective: Bool) -> [String] {
         var arguments = ["--json", name]
         if let application { arguments.append(application) }
         // The user has confirmed replacement in the restore sheet.
         if name == "restore" {
+            if selective { arguments.append("--selection") }
             arguments.append("--force")
             if let archive { arguments.append("--archive=" + archive) }
         } else if let approvedToken {
@@ -243,7 +261,9 @@ extension BackupModel {
                     files += event.files ?? 0
                     bytes += event.bytes ?? 0
                 }
-                if event.action == "copy" { processed += 1 }
+                if event.action == "stage" || (event.action == "copy" && command.input == nil) {
+                    processed += 1
+                }
                 if event.event == "done" { processed = files }
                 continuation.yield(OperationUpdate(event: event, processed: processed))
             }

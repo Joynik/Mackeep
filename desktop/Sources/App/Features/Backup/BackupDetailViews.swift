@@ -80,6 +80,9 @@ struct ActionPresentation {
             color = theme.success
         } else {
             switch row.action {
+            case "skip_existing":
+                title = L10n.string("restore.skip")
+                symbol = "minus.circle"
             case "skip_missing":
                 title = L10n.string("backup.action.skipMissing")
                 symbol = "questionmark.circle"
@@ -100,6 +103,8 @@ struct RestoreConfirmationView: View {
     @Environment(\.workspaceTheme) private var theme
     /// The model of the backup section.
     @Bindable var model: BackupModel
+
+    var initialArchive: String?
 
     /// The environment of the sheet.
     @Environment(\.dismiss) private var dismiss
@@ -159,7 +164,7 @@ struct RestoreConfirmationView: View {
         .frame(width: 720, height: 560)
         .workspaceCanvas()
         .onAppear {
-            model.dryRunRestore()
+            model.dryRunRestore(archive: initialArchive)
         }
     }
 

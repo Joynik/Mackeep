@@ -107,6 +107,9 @@ struct RootView: View {
                 await environment.projects.load()
             }
         }
+        .onChange(of: environment.backup.restoreStart?.id) { _, id in
+            if id != nil { selection = .backup }
+        }
         .onChange(of: selection) { _, newValue in
             if focusedSection != nil { focusedSection = newValue }
         }

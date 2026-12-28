@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The Applications layout, backed by the independent project list.
 struct ProjectsView: View {
+    @Environment(AppEnvironment.self) private var environment
     @Environment(\.workspaceTheme) private var theme
     @Environment(\.openWindow) private var openWindow
     @Bindable var model: ProjectsModel
@@ -136,6 +137,11 @@ struct ProjectsView: View {
                 .listRowSeparator(.hidden)
                 .tag(project.id)
                 .contextMenu {
+                    Button(L10n.string("backup.restore") + "…") {
+                        environment.backup.restoreStart = RestoreStart(
+                            owner: "project:" + project.id)
+                    }
+                    Divider()
                     Button(L10n.string("applications.edit")) { editing = project }
                     Button(L10n.string("applications.copy")) {
                         model.selection = project.id

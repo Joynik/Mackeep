@@ -7,9 +7,6 @@ struct BackupView: View {
     @Bindable var model: BackupModel
     @Environment(AppEnvironment.self) private var environment
 
-    /// Whether the confirmation of the restore is shown.
-    @State private var showsRestoreConfirmation = false
-
     /// Whether the history is shown.
     @State private var showsHistory = false
 
@@ -24,7 +21,11 @@ struct BackupView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .navigationTitle(L10n.string("section.backup.title"))
-        .appError($model.presentedError)
+        .appError(
+            Binding(
+                get: { model.restoreStart == nil ? model.presentedError : nil },
+                set: { model.presentedError = $0 })
+        )
         .confirmationDialog(
             L10n.string("versions.warning"),
             isPresented: Binding(
@@ -44,8 +45,8 @@ struct BackupView: View {
         // The controls of the window have the same height, so they line up.
         .appControlSize()
         .buttonStyle(WorkspaceButton())
-        .sheet(isPresented: $showsRestoreConfirmation) {
-            RestoreConfirmationView(model: model)
+        .sheet(item: $model.restoreStart) { start in
+            RestoreWizard(model: model, start: start)
         }
         .sheet(isPresented: $showsHistory) {
             HistoryView(model: model)
@@ -83,9 +84,9 @@ struct BackupView: View {
         }
 
         Button {
-            showsRestoreConfirmation = true
+            model.restoreStart = RestoreStart()
         } label: {
-            Label(L10n.string("backup.restore"), systemImage: "arrow.down.circle")
+            Label(L10n.string("backup.restore") + "…", systemImage: "arrow.down.circle")
         }
         .accessibilityIdentifier("backup.restore")
         .disabled(model.isRunning)

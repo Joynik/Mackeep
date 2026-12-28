@@ -110,7 +110,7 @@ class _JsonReporter:
             self.restore_totals["replace" if payload.get("would_overwrite") else "new"] += 1
         elif action == "conflict":
             self.restore_totals["replace"] += 1
-        elif action in {"skip_missing", "skip_excluded"}:
+        elif action in {"skip_missing", "skip_excluded", "skip_existing"}:
             self.restore_totals["skip"] += 1
         elif action == "remove_local":
             self.restore_totals["remove"] += 1

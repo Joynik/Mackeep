@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- Restore selected applications, projects, folders or individual files from one backup. Open
+  **Restore…** from any application or project, review conflicts and choose the original locations
+  or another folder. Selective restore preserves unrelated local files.
+
 ## 0.33.0 — 2026-12-28
 
 ### Added
