@@ -103,6 +103,7 @@ TRANSLATION: dict[str, str] = {
     "editor.create.copyTitle": "Скопіювати застосунок",
     "editor.create.create": "Створити",
     "editor.create.identifier.placeholder": "Ідентифікатор",
+    "editor.create.libraryMatch": "«%@» уже є в бібліотеці. Ваш варіант збережеться окремо з ідентифікатором «%@».",
     "editor.create.name.placeholder": "Назва",
     "editor.create.title": "Новий застосунок",
     "editor.exclusions.current": "Правила виключення",

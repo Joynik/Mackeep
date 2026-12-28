@@ -99,6 +99,7 @@ TRANSLATION: dict[str, str] = {
     "editor.create.copyTitle": "アプリケーションをコピー",
     "editor.create.create": "作成",
     "editor.create.identifier.placeholder": "識別子",
+    "editor.create.libraryMatch": "「%@」はすでにライブラリにあります。独自の設定は識別子「%@」で別に保存されます。",
     "editor.create.name.placeholder": "名前",
     "editor.create.title": "新しいアプリ",
     "editor.exclusions.current": "除外ルール",

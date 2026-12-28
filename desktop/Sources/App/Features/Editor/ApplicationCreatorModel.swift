@@ -7,20 +7,28 @@ final class ApplicationCreatorModel: Identifiable {
     /// The identifier of the model.
     let id: UUID = UUID()
 
-    /// The identifier of the application.
-    ///
-    /// It holds the lowercase Latin letters, the digits, the dash and the
-    /// underscore only. The uppercase letters are lowered as they are typed.
+    /// Preserve the user's text while they type through a library identifier.
     var name: String {
-        get { identifier }
-        set { identifier = ApplicationCreatorModel.clean(name: newValue) }
+        get { manualIdentifier ?? identifier }
+        set {
+            manualIdentifier = Self.clean(name: newValue)
+            updateIdentifier()
+        }
     }
 
-    /// The identifier, as it is written.
+    private var manualIdentifier: String?
+    /// The actual filename stem, also shown in the warning for a library match.
     private var identifier: String = ""
+    private var existing: Set<String> = []
+    private var library: [String: String] = [:]
+    private var libraryIDsByTitle: [String: String] = [:]
 
-    /// The name of the application.
-    var displayName: String = ""
+    var displayName: String = "" {
+        didSet {
+            if manualIdentifier == "" { manualIdentifier = nil }
+            updateIdentifier()
+        }
+    }
 
     /// The problems of the creation.
     private(set) var issues: [ValidationIssue] = []
@@ -62,41 +70,75 @@ final class ApplicationCreatorModel: Identifiable {
         )
     }
 
-    /// Whether the application can be created.
-    var canCreate: Bool {
-        !name.trimmingCharacters(in: .whitespaces).isEmpty
-            && issues.allSatisfy { $0.severity != .error }
+    private static func suggestedName(_ title: String) -> String {
+        guard !title.isEmpty else { return "" }
+        let latin = title.applyingTransform(.toLatin, reverse: false) ?? title
+        let words = latin.folding(options: .diacriticInsensitive, locale: nil)
+            .split { !$0.isASCII || !($0.isLetter || $0.isNumber || $0 == "_") }
+        let result = words.joined(separator: "-").lowercased()
+        return result.isEmpty ? "app" : result
     }
 
-    /// Check what the user wrote.
-    func validate(existing: Set<String>) {
-        var issues: [ValidationIssue] = []
+    var canCreate: Bool {
+        !identifier.isEmpty && issues.allSatisfy { $0.severity != .error }
+    }
 
-        let identifier: String = name.trimmingCharacters(in: .whitespaces)
-        if identifier.isEmpty {
-            issues.append(
-                ValidationIssue(
-                    severity: .error,
-                    message: L10n.string("editor.validation.identifier")
-                )
-            )
-        } else if identifier.contains("/") {
-            issues.append(
-                ValidationIssue(
-                    severity: .error,
-                    message: L10n.string("editor.validation.identifier")
-                )
-            )
-        } else if existing.contains(identifier) {
-            issues.append(
-                ValidationIssue(
-                    severity: .error,
-                    message: L10n.string("editor.validation.exists", identifier)
-                )
-            )
+    /// Refresh suggestions when the local or downloadable catalog changes.
+    func validate(existing: Set<String>, library: [String: String] = [:]) {
+        self.existing = Set(existing.map { $0.lowercased() })
+        self.library = library
+        libraryIDsByTitle = Dictionary(
+            library.map { ($0.value.lowercased(), $0.key) }, uniquingKeysWith: min)
+        updateIdentifier()
+    }
+
+    private func updateIdentifier() {
+        let title = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        issues = []
+        if let source, manualIdentifier == nil {
+            identifier = availableIdentifier(Self.clean(name: source.name) + "-copy")
+            return
         }
+        let original = libraryIDsByTitle[title.lowercased()]
+        let base = manualIdentifier ?? original.map(Self.clean) ?? Self.suggestedName(title)
+        identifier = base
+        guard !base.isEmpty else {
+            if manualIdentifier != nil {
+                issues = [
+                    ValidationIssue(
+                        severity: .error, message: L10n.string("editor.validation.identifier"))
+                ]
+            }
+            return
+        }
+        if let manualIdentifier, existing.contains(manualIdentifier) {
+            issues = [
+                ValidationIssue(
+                    severity: .error, message: L10n.string("editor.validation.exists", base))
+            ]
+            return
+        }
+        let suggestedFromLibrary = manualIdentifier == nil && original != nil
+        if suggestedFromLibrary || existing.contains(base) || library[base] != nil {
+            identifier = availableIdentifier(base.hasSuffix("-custom") ? base : "\(base)-custom")
+        }
+        if let match = library[base] ?? original.flatMap({ library[$0] }) {
+            issues = [
+                ValidationIssue(
+                    severity: .warning,
+                    message: L10n.string("editor.create.libraryMatch", match, identifier))
+            ]
+        }
+    }
 
-        self.issues = issues
+    private func availableIdentifier(_ base: String) -> String {
+        var candidate = base
+        var suffix = 2
+        while existing.contains(candidate) || library[candidate] != nil {
+            candidate = "\(base)-\(suffix)"
+            suffix += 1
+        }
+        return candidate
     }
 
     /// Create the config file of the application.
@@ -108,13 +150,11 @@ final class ApplicationCreatorModel: Identifiable {
     @discardableResult
     func create() throws -> String {
         guard canCreate else { throw CocoaError(.fileWriteInvalidFileName) }
-        let identifier: String = name.trimmingCharacters(in: .whitespaces)
-
         var document =
             try source.map { try INIFile.load(from: URL(fileURLWithPath: $0.cfgPath)) }
             ?? INIDocument()
         document.setValue(
-            displayName.isEmpty ? identifier : displayName,
+            displayName.isEmpty ? name : displayName,
             forKey: "name", inSection: "application")
         if source == nil { document.ensureSection(EditorSection.configurationFiles.rawValue) }
         try INIFile.save(

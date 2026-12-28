@@ -102,6 +102,7 @@ TRANSLATION: dict[str, str] = {
     "editor.create.copyTitle": "Скопировать приложение",
     "editor.create.create": "Создать",
     "editor.create.identifier.placeholder": "Идентификатор",
+    "editor.create.libraryMatch": "«%@» уже есть в библиотеке. Ваш вариант сохранится отдельно с идентификатором «%@».",
     "editor.create.name.placeholder": "Название",
     "editor.create.title": "Новое приложение",
     "editor.exclusions.current": "Правила исключения",

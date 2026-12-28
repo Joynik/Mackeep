@@ -11,7 +11,10 @@ for CLI setup and manual disk images.
   list; its button shows an update badge. Update changed definitions together or download a new
   definition on its own. Retired definitions stay listed until explicitly removed. Removal only
   hides or deletes the Mackeep definition; application settings and backups stay untouched. Built-in
-  definitions must be copied before editing.
+  definitions must be copied before editing. When creating an application, type its name to generate
+  an identifier. Edit it to keep your own identifier when the name changes. A library match shows a
+  warning and suggests a separate identifier such as `vscode-custom` or `vscode-custom-2`. The
+  original stays available in the library.
 - **Editor:** change a custom application's paths and exclusions, and search for its files in known
   locations or with Spotlight. Search uses the text you enter; an empty query does not start a
   search. In both the application and project editors, **Save** (⌘S) keeps the editor open.

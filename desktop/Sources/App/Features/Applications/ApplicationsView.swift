@@ -45,7 +45,8 @@ struct ApplicationsView: View {
             case .creator(let creator):
                 ApplicationCreatorView(
                     model: creator,
-                    existing: Set(model.applications.map(\.name)),
+                    existing: Set(model.applications.filter(\.isCustom).map(\.name)),
+                    library: libraryNames,
                     onCreate: { name in
                         sheet = nil
                         Task {
@@ -164,6 +165,13 @@ struct ApplicationsView: View {
         model.delete(application)
     }
 
+    private var libraryNames: [String: String] {
+        var names: [String: String] = [:]
+        for item in model.newLibraryDefinitions { names[item.name] = item.displayName }
+        for app in model.applications where !app.isCustom { names[app.name] = app.displayName }
+        return names
+    }
+
     /// Open the sheet that copies an application.
     ///
     /// - Parameter application: The application that is copied.
@@ -172,7 +180,6 @@ struct ApplicationsView: View {
             directory: model.customAppsDirectory,
             source: application
         )
-        copy.name = "\(application.name)-copy"
         copy.displayName = L10n.string("editor.copyName", application.displayName)
         sheet = .creator(copy)
     }

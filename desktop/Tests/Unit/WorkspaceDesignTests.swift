@@ -116,6 +116,50 @@ final class WorkspaceDesignTests: XCTestCase {
         XCTAssertGreaterThan(size.height, AppControl.height)
     }
 
+    private func creatorFields(in host: NSView) -> [NSTextField] {
+        func fields(_ view: NSView) -> [NSTextField] {
+            if let field = view as? NSTextField, field.isEditable { return [field] }
+            return view.subviews.flatMap { fields($0) }
+        }
+        return fields(host).sorted {
+            $0.convert($0.bounds, to: nil).midY > $1.convert($1.bounds, to: nil).midY
+        }
+    }
+
+    func testCreatorSuggestsLibraryVariantAndKeepsManualEdits() async throws {
+        let model = ApplicationCreatorModel(directory: FileManager.default.temporaryDirectory)
+        let view = ApplicationCreatorView(
+            model: model, existing: ["vim-custom"], library: ["vim": "Vim"], onCreate: { _ in })
+        let host = NSHostingView(rootView: view)
+        let panel = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 460, height: 360),
+            styleMask: [.borderless], backing: .buffered, defer: false)
+        panel.contentView = host
+        defer { panel.contentView = nil }
+        host.layoutSubtreeIfNeeded()
+        let inputs = creatorFields(in: host)
+        let title = try XCTUnwrap(inputs.first)
+        let identifier = try XCTUnwrap(inputs.last)
+        func enter(_ value: String, in field: NSTextField) throws {
+            XCTAssertTrue(panel.makeFirstResponder(field))
+            let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
+            editor.selectAll(nil)
+            editor.insertText(value, replacementRange: editor.selectedRange())
+        }
+        try enter("Vim", in: title)
+        try await waitUntil("Show the available identifier") {
+            host.layoutSubtreeIfNeeded()
+            return identifier.stringValue == "vim-custom-2"
+        }
+        XCTAssertTrue(model.canCreate)
+        try enter("my-vim", in: identifier)
+        try enter("Personal editor", in: title)
+        host.layoutSubtreeIfNeeded()
+        XCTAssertEqual(model.displayName, "Personal editor")
+        XCTAssertEqual(identifier.stringValue, "my-vim")
+        XCTAssertEqual(model.name, "my-vim")
+    }
+
     func testCreatorTabOrder() throws {
         let model = ApplicationCreatorModel(directory: EditorPath.homeDirectory)
         let view = ApplicationCreatorView(model: model, existing: [], onCreate: { _ in })
@@ -127,13 +171,7 @@ final class WorkspaceDesignTests: XCTestCase {
         defer { panel.contentView = nil }
         host.layoutSubtreeIfNeeded()
         panel.recalculateKeyViewLoop()
-        func fields(_ view: NSView) -> [NSTextField] {
-            if let field = view as? NSTextField, field.isEditable { return [field] }
-            return view.subviews.flatMap { fields($0) }
-        }
-        let inputs = fields(host).sorted {
-            $0.convert($0.bounds, to: nil).midY > $1.convert($1.bounds, to: nil).midY
-        }
+        let inputs = creatorFields(in: host)
         XCTAssertEqual(inputs.count, 2)
         let name = try XCTUnwrap(inputs.first)
         let identifier = try XCTUnwrap(inputs.last)

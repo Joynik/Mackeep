@@ -99,6 +99,7 @@ TRANSLATION: dict[str, str] = {
     "editor.create.copyTitle": "애플리케이션 복사",
     "editor.create.create": "만들기",
     "editor.create.identifier.placeholder": "식별자",
+    "editor.create.libraryMatch": "라이브러리에 이미 ‘%@’ 앱이 있습니다. 사용자 버전은 ‘%@’ 식별자로 별도 저장됩니다.",
     "editor.create.name.placeholder": "이름",
     "editor.create.title": "새 앱",
     "editor.exclusions.current": "제외 규칙",

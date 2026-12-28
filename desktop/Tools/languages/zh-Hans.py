@@ -97,6 +97,7 @@ TRANSLATION: dict[str, str] = {
     "editor.create.copyTitle": "复制应用程序",
     "editor.create.create": "创建",
     "editor.create.identifier.placeholder": "标识符",
+    "editor.create.libraryMatch": "资料库中已有“%@”。你的版本将使用标识符“%@”单独保存。",
     "editor.create.name.placeholder": "名称",
     "editor.create.title": "新应用",
     "editor.exclusions.current": "排除规则",

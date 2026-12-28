@@ -9067,6 +9067,78 @@
         }
       }
     },
+    "editor.create.libraryMatch": {
+      "comment": "The string of the interface",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ ist bereits in der Bibliothek. Deine Version wird separat unter der Kennung „%@“ gespeichert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is already in the library. Your version will be saved separately with the identifier “%@”."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» ya está en la biblioteca. Tu versión se guardará por separado con el identificador «%@»."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » existe déjà dans la bibliothèque. Votre version sera enregistrée séparément avec l’identifiant « %@ »."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” è già nella libreria. La tua versione verrà salvata separatamente con l’identificatore “%@”."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」はすでにライブラリにあります。独自の設定は識別子「%@」で別に保存されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "라이브러리에 이미 ‘%@’ 앱이 있습니다. 사용자 버전은 ‘%@’ 식별자로 별도 저장됩니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” já está na biblioteca. Sua versão será salva separadamente com o identificador “%@”."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» уже есть в библиотеке. Ваш вариант сохранится отдельно с идентификатором «%@»."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» уже є в бібліотеці. Ваш варіант збережеться окремо з ідентифікатором «%@»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "资料库中已有“%@”。你的版本将使用标识符“%@”单独保存。"
+          }
+        }
+      }
+    },
     "editor.create.name.placeholder": {
       "comment": "The string of the editor",
       "extractionState": "manual",

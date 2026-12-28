@@ -57,6 +57,91 @@ final class ApplicationCreatorModelTests: XCTestCase {
         XCTAssertEqual(model.name, "")
     }
 
+    func testIdentifierFollowsTheTitleUntilEdited() {
+        let model = ApplicationCreatorModel(directory: directory)
+        model.displayName = "  New   App  "
+        XCTAssertEqual(model.name, "new-app")
+        model.displayName = "Мой редактор"
+        XCTAssertEqual(model.name, "moj-redaktor")
+        model.name = "My_ID"
+        model.displayName = "New Title"
+        XCTAssertEqual(model.name, "my_id")
+        model.name = ""
+        model.displayName = "Next Title"
+        XCTAssertEqual(model.name, "next-title")
+    }
+
+    func testAutomaticIdentifierSkipsTakenVariants() {
+        let model = ApplicationCreatorModel(directory: directory)
+        model.validate(existing: ["notes", "notes-custom", "notes-custom-2"])
+        model.displayName = "Notes"
+        XCTAssertEqual(model.name, "notes-custom-3")
+        XCTAssertTrue(model.canCreate)
+        model.displayName = ""
+        XCTAssertEqual(model.name, "")
+        XCTAssertFalse(model.canCreate)
+    }
+
+    func testLibraryTitleSuggestsAnIndependentFile() throws {
+        let model = ApplicationCreatorModel(directory: directory)
+        model.validate(existing: [], library: ["vscode": "Visual Studio Code"])
+        model.displayName = "Visual Studio Code"
+        XCTAssertEqual(model.name, "vscode-custom")
+        XCTAssertTrue(model.canCreate)
+        let issue = try XCTUnwrap(model.issues.first)
+        XCTAssertEqual(issue.severity, .warning)
+        XCTAssertTrue(issue.message.contains("Visual Studio Code"))
+        XCTAssertTrue(issue.message.contains("vscode-custom"))
+        XCTAssertEqual(try model.create(), "vscode-custom")
+        let file = directory.appendingPathComponent("vscode-custom.cfg")
+        let saved = try INIFile.load(from: file)
+        XCTAssertEqual(saved.value(forKey: "name", inSection: "application"), "Visual Studio Code")
+        XCTAssertFalse(
+            FileManager.default.fileExists(
+                atPath: directory.appendingPathComponent("vscode.cfg").path))
+    }
+
+    func testManualLibraryIdentifierDoesNotRewriteInputOrOverwriteFiles() throws {
+        let model = ApplicationCreatorModel(directory: directory)
+        let existing = directory.appendingPathComponent("vim-custom.cfg")
+        try Self.config.write(to: existing, atomically: true, encoding: .utf8)
+        model.validate(existing: ["vim-custom"], library: ["vim": "Vim"])
+        model.name = "vim"
+        XCTAssertEqual(model.name, "vim")
+        XCTAssertTrue(model.canCreate)
+        XCTAssertTrue(try XCTUnwrap(model.issues.first).message.contains("vim-custom-2"))
+        XCTAssertEqual(try model.create(), "vim-custom-2")
+        XCTAssertEqual(try String(contentsOf: existing, encoding: .utf8), Self.config)
+        XCTAssertThrowsError(try model.create())
+    }
+
+    func testCatalogRefreshKeepsManualIdentifierAndUpdatesWarnings() throws {
+        let model = ApplicationCreatorModel(directory: directory)
+        model.displayName = "VIM"
+        XCTAssertEqual(model.name, "vim")
+        model.validate(existing: ["vim-custom"], library: ["vim": "Vim"])
+        XCTAssertEqual(model.name, "vim-custom-2")
+        model.name = "my-vim"
+        XCTAssertTrue(model.canCreate)
+        XCTAssertTrue(try XCTUnwrap(model.issues.first).message.contains("my-vim"))
+        model.displayName = "Personal editor"
+        XCTAssertTrue(model.issues.isEmpty)
+        model.validate(existing: ["my-vim"])
+        XCTAssertEqual(model.name, "my-vim")
+        XCTAssertFalse(model.canCreate)
+        XCTAssertThrowsError(try model.create())
+    }
+
+    func testCopyStartsWithAnAvailableIdentifier() {
+        let source = application(name: "vim", path: "vim.cfg")
+        let model = ApplicationCreatorModel(directory: directory, source: source)
+        model.displayName = "Vim (copy)"
+        model.validate(existing: ["vim-copy"], library: ["vim": "Vim"])
+        XCTAssertEqual(model.name, "vim-copy-2")
+        model.name = "my-editor"
+        XCTAssertEqual(model.name, "my-editor")
+    }
+
     func testTheApplicationIsCreated() throws {
         let model: ApplicationCreatorModel = ApplicationCreatorModel(directory: directory)
         model.name = "test-app"

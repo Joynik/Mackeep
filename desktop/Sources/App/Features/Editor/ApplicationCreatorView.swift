@@ -6,8 +6,9 @@ struct ApplicationCreatorView: View {
     /// The model of the creation.
     @Bindable var model: ApplicationCreatorModel
 
-    /// The identifiers of the applications that exist.
+    /// Personal identifiers and library titles keyed by identifier.
     let existing: Set<String>
+    var library: [String: String] = [:]
 
     /// The callback called when the application is created.
     let onCreate: (String) -> Void
@@ -48,6 +49,7 @@ struct ApplicationCreatorView: View {
                             systemImage: "exclamationmark.triangle"
                         )
                         .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(
                             issue.severity == .error ? theme.destructive : theme.warning)
                     }
@@ -74,13 +76,18 @@ struct ApplicationCreatorView: View {
         // The controls of the window have the same height, so they line up.
         .appControlSize()
         .appError($presentedError)
-        .onChange(of: model.name) {
-            model.validate(existing: existing)
+        .onChange(of: existing, initial: true) {
+            model.validate(existing: existing, library: library)
+        }
+        .onChange(of: library) {
+            model.validate(existing: existing, library: library)
         }
     }
 
     /// Create the application.
     private func create() {
+        model.validate(existing: existing, library: library)
+        guard model.canCreate else { return }
         do {
             let identifier: String = try model.create()
             onCreate(identifier)
