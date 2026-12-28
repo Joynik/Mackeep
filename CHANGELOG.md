@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.34.0 — 2026-12-29
+
 ### Added
 
 - Restore selected applications, projects, folders or individual files from one backup. Open
