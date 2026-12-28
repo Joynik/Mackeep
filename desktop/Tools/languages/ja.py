@@ -125,7 +125,6 @@ TRANSLATION: dict[str, str] = {
     "editor.reload.reload": "再読み込み",
     "editor.reload.title": "ファイルが変更されました",
     "editor.saveAndClose": "保存して閉じる",
-    "editor.close.question": "変更を保存してエディタを閉じますか？",
     "editor.save": "保存",
     "editor.search.add": "アプリケーションに追加",
     "editor.search.added": "このファイルはすでにあります",

@@ -147,6 +147,7 @@ struct ApplicationEditorView: View {
                     )
                     .appFieldStyle()
                     .accessibilityLabel(L10n.string("editor.create.name.placeholder"))
+                    .accessibilityIdentifier("editor.name")
                 }
             } header: {
                 BlockHeader(

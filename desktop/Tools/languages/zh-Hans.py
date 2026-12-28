@@ -123,7 +123,6 @@ TRANSLATION: dict[str, str] = {
     "editor.reload.reload": "重新载入",
     "editor.reload.title": "文件已被改动",
     "editor.saveAndClose": "保存并关闭",
-    "editor.close.question": "要保存更改并关闭编辑器吗？",
     "editor.save": "保存",
     "editor.search.add": "添加到应用程序",
     "editor.search.added": "该文件已在应用程序中",

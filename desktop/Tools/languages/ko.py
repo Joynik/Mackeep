@@ -125,7 +125,6 @@ TRANSLATION: dict[str, str] = {
     "editor.reload.reload": "다시 불러오기",
     "editor.reload.title": "파일이 변경되었습니다",
     "editor.saveAndClose": "저장 후 닫기",
-    "editor.close.question": "변경 사항을 저장하고 편집기를 닫을까요?",
     "editor.save": "저장",
     "editor.search.add": "애플리케이션에 추가",
     "editor.search.added": "이 파일은 이미 있습니다",

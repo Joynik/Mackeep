@@ -129,7 +129,6 @@ TRANSLATION: dict[str, str] = {
     "editor.reload.reload": "Recharger",
     "editor.reload.title": "Le fichier a été modifié",
     "editor.saveAndClose": "Enregistrer et fermer",
-    "editor.close.question": "Enregistrer les modifications et fermer l’éditeur ?",
     "editor.save": "Enregistrer",
     "editor.search.add": "Ajouter à l’application",
     "editor.search.added": "Le fichier est déjà dans l’application",

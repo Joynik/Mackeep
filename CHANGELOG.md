@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- **Save and Close** now saves and closes application and project editors in one click. If saving
+  fails, the editor stays open with your changes.
+
 ## 0.32.0 — 2026-12-25
 
 ### Added

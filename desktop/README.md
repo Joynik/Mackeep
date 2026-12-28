@@ -15,7 +15,7 @@ for CLI setup and manual disk images.
 - **Editor:** change a custom application's paths and exclusions, and search for its files in known
   locations or with Spotlight. Search uses the text you enter; an empty query does not start a
   search. In both the application and project editors, **Save** (⌘S) keeps the editor open.
-  **Save and Close** asks for confirmation and closes the editor only after a successful save.
+  **Save and Close** saves without confirmation and closes the editor only if the save succeeds.
 - **Projects:** enable this optional tab in Settings. Create, copy, edit, delete, search, and filter
   independent project definitions. Enter a unique name and an absolute root folder. Enter files,
   folders, and exclusions relative to that root, one per line; `.` selects the entire project. Check

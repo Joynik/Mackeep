@@ -128,7 +128,6 @@ TRANSLATION: dict[str, str] = {
     "editor.reload.reload": "Reload",
     "editor.reload.title": "The file was changed",
     "editor.saveAndClose": "Save and Close",
-    "editor.close.question": "Save changes and close the editor?",
     "editor.save": "Save",
     "editor.search.add": "Add to the application",
     "editor.search.added": "The file is already in the application",
