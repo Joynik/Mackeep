@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.33.0 — 2026-12-28
+
 ### Added
 
 - The new application form suggests an editable identifier as you type. When a library entry
